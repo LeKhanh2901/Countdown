@@ -102,7 +102,7 @@ async function fetchGoal(): Promise<Goal | null> {
     .select('*')
     .order('created_at', { ascending: false })
     .limit(1)
-    .single();
+    .maybeSingle();
   return data ? dbGoalToGoal(data as DbGoal) : null;
 }
 
@@ -206,12 +206,8 @@ export function useSupabaseData() {
   // ============= Toggle Task Mutation =============
 
   const toggleTaskMutation = useMutation({
-    mutationFn: async (params: { taskId: string; isMaster: boolean }) => {
-      // Read current state from queryClient (avoids stale closure)
-      const current = queryClient.getQueryData<{ daily: TaskItem[]; master: TaskItem[] }>(queryKeys.tasks);
-      const all = current ? [...current.daily, ...current.master] : [];
-      const task = all.find((t) => t.id === params.taskId);
-      const newCompleted = task ? !task.completed : true;
+    mutationFn: async (params: { taskId: string; isMaster: boolean; currentCompleted: boolean }) => {
+      const newCompleted = !params.currentCompleted;
       await supabase.from('tasks').update({ completed: newCompleted }).eq('id', params.taskId);
     },
     onMutate: async (params) => {
@@ -310,8 +306,8 @@ export function useSupabaseData() {
     saveGoal: saveGoalMutation.mutate,
     addTask: (title: string, time: string, icon: string, category: string, date: string, isMaster: boolean) =>
       addTaskMutation.mutate({ title, time, icon, category, date, isMaster }),
-    toggleTask: (taskId: string, isMaster: boolean) =>
-      toggleTaskMutation.mutate({ taskId, isMaster }),
+    toggleTask: (taskId: string, isMaster: boolean, currentCompleted: boolean) =>
+      toggleTaskMutation.mutate({ taskId, isMaster, currentCompleted }),
     deleteTask: (taskId: string, isMaster: boolean) =>
       deleteTaskMutation.mutate({ taskId, isMaster }),
     markAllNotificationsRead: markAllReadMutation.mutate,

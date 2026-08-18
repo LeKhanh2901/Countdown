@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
 
     const { error } = await supabaseAdmin
       .from('push_subscriptions')
-      .upsert({ endpoint, keys });
+      .upsert({ endpoint, keys }, { onConflict: 'endpoint' });
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });

@@ -16,10 +16,10 @@ interface ChecklistSectionProps {
   selectedDateStr: string;
   checklistTab: ChecklistTab;
   onChangeChecklistTab: (tab: ChecklistTab) => void;
-  onToggleDailyTask: (taskId: string) => void;
+  onToggleDailyTask: (taskId: string, currentCompleted: boolean) => void;
   onAddDailyTask: (title: string, time: string, icon: string, category?: string) => void;
   onDeleteDailyTask: (taskId: string) => void;
-  onToggleMasterTask: (taskId: string) => void;
+  onToggleMasterTask: (taskId: string, currentCompleted: boolean) => void;
   onAddMasterTask: (title: string, time: string, icon: string, category?: string) => void;
   onDeleteMasterTask: (taskId: string) => void;
 }
@@ -60,9 +60,9 @@ export const ChecklistSection: React.FC<ChecklistSectionProps> = React.memo(({
 
   const handleToggle = useCallback((taskId: string, currentCompleted: boolean) => {
     if (isDaily) {
-      onToggleDailyTask(taskId);
+      onToggleDailyTask(taskId, currentCompleted);
     } else {
-      onToggleMasterTask(taskId);
+      onToggleMasterTask(taskId, currentCompleted);
     }
 
     if (!currentCompleted) {

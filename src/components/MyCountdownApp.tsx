@@ -81,6 +81,15 @@ export function MyCountdownApp() {
     }
   }, [darkMode]);
 
+  // Update browser tab title with unread notification count
+  useEffect(() => {
+    if (unreadCount > 0) {
+      document.title = `(${unreadCount}) MyCountdown · Mỗi ngày tốt hơn 1%`;
+    } else {
+      document.title = 'MyCountdown · Mỗi ngày tốt hơn 1%';
+    }
+  }, [unreadCount]);
+
   // Compute Activity dots for calendar
   const activityDots = useMemo(() => {
     const dots: Record<string, boolean> = {};
@@ -101,13 +110,13 @@ export function MyCountdownApp() {
 
   // ============= Handlers =============
 
-  const handleToggleDailyTask = useCallback((taskId: string) => toggleTask(taskId, false), [toggleTask]);
+  const handleToggleDailyTask = useCallback((taskId: string, currentCompleted: boolean) => toggleTask(taskId, false, currentCompleted), [toggleTask]);
   const handleAddDailyTask = useCallback((title: string, time: string, icon: string, category?: string) =>
     addTask(title, time, icon, category || 'Hàng ngày', selectedDateStr, false),
   [addTask, selectedDateStr]);
   const handleDeleteDailyTask = useCallback((taskId: string) => deleteTask(taskId, false), [deleteTask]);
 
-  const handleToggleMasterTask = useCallback((taskId: string) => toggleTask(taskId, true), [toggleTask]);
+  const handleToggleMasterTask = useCallback((taskId: string, currentCompleted: boolean) => toggleTask(taskId, true, currentCompleted), [toggleTask]);
   const handleAddMasterTask = useCallback((title: string, time: string, icon: string, category?: string) =>
     addTask(title, time, icon, category || 'Mục tiêu chung', '', true),
   [addTask]);

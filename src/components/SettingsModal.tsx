@@ -1,8 +1,9 @@
 'use client';
 
-import React from 'react';
-import { X, Volume2, VolumeX, Moon, Sun, RotateCcw, Heart } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, Volume2, VolumeX, Moon, Sun, RotateCcw, Heart, Bell, BellRing, Send } from 'lucide-react';
 import { soundManager } from '@/utils/soundEffects';
+import { requestPushPermission, subscribeToPush } from '@/utils/pushNotification';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -23,7 +24,40 @@ export const SettingsModal: React.FC<SettingsModalProps> = React.memo(({
   onToggleDarkMode,
   onResetData,
 }) => {
+  const [pushStatus, setPushStatus] = useState<'unknown' | 'denied' | 'granted'>('unknown');
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState('');
+
   if (!isOpen) return null;
+
+  const handleEnablePush = async () => {
+    const granted = await requestPushPermission();
+    setPushStatus(granted ? 'granted' : 'denied');
+    if (granted) {
+      const sub = await subscribeToPush();
+      setPushSubscribed(!!sub);
+    }
+  };
+
+  const handleTestNotification = async () => {
+    setTesting(true);
+    setTestResult('');
+    try {
+      const res = await fetch('/api/push/test', {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (data.sent > 0) {
+        setTestResult(`Đã gửi ${data.sent} thông báo! Kiểm tra điện thoại/máy.`);
+      } else {
+        setTestResult('Chưa có thiết bị nào đăng ký. Hãy bấm "Bật" trước.');
+      }
+    } catch {
+      setTestResult('Lỗi khi gửi thông báo.');
+    }
+    setTesting(false);
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200">
@@ -115,6 +149,68 @@ export const SettingsModal: React.FC<SettingsModalProps> = React.memo(({
               Đặt lại
             </button>
           </div>
+        </div>
+
+        {/* Push Notifications Section */}
+        <div className="mt-5 pt-4 border-t border-slate-100 dark:border-gray-700/60">
+          <h3 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-3 flex items-center gap-1.5">
+            <BellRing className="w-3.5 h-3.5" />
+            Thông báo đẩy (Push Notifications)
+          </h3>
+
+          {/* Enable Push Button */}
+          {pushStatus !== 'granted' && (
+            <button
+              onClick={handleEnablePush}
+              className="w-full flex items-center justify-between p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-800/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-colors mb-2"
+            >
+              <div className="flex items-center gap-2.5">
+                <Bell className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <div className="text-left">
+                  <div className="text-xs font-bold text-gray-900 dark:text-white">Bật thông báo đẩy</div>
+                  <div className="text-[10px] text-gray-500 dark:text-gray-400">Nhận nhắc nhở trên điện thoại & máy tính</div>
+                </div>
+              </div>
+              <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 px-2 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-900/60">
+                Bật
+              </span>
+            </button>
+          )}
+
+          {/* Push Status */}
+          {pushStatus === 'granted' && (
+            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-800/30 mb-2">
+              <BellRing className="w-4 h-4 text-emerald-500 shrink-0" />
+              <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                {pushSubscribed ? 'Đã đăng ký nhận thông báo đẩy' : 'Đang đăng ký...'}
+              </span>
+            </div>
+          )}
+
+          {pushStatus === 'denied' && (
+            <div className="text-[11px] text-red-500 p-2.5 rounded-xl bg-red-50 dark:bg-red-950/30 mb-2">
+              Bạn đã chặn thông báo. Vào cài đặt trình duyệt để cho phép lại.
+            </div>
+          )}
+
+          {/* Test Notification Button */}
+          <button
+            onClick={handleTestNotification}
+            disabled={testing || pushStatus !== 'granted'}
+            className="w-full flex items-center justify-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-gray-700/40 border border-slate-200 dark:border-gray-600 hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <Send className="w-3.5 h-3.5 text-indigo-500" />
+            <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+              {testing ? 'Đang gửi...' : 'Gửi thông báo test'}
+            </span>
+          </button>
+
+          {/* Test Result */}
+          {testResult && (
+            <p className="text-[11px] text-center mt-2 text-gray-600 dark:text-gray-400">
+              {testResult}
+            </p>
+          )}
         </div>
 
         {/* Footer info */}

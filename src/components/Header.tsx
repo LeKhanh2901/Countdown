@@ -45,7 +45,7 @@ export const Header = React.memo<HeaderProps>(({
         {/* Center Motto on PC / Desktop view */}
         <div className="hidden md:flex flex-col items-center text-center">
             <h1 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-              Mỗi ngày tốt hơn 1% <span className="text-pink-500 inline-block animate-bounce">🤍</span>
+              Mỗi ngày tốt hơn 1% <Image src="/love-always-wins.png" alt="love" width={20} height={20} className="inline-block animate-bounce align-text-bottom" />
             </h1>
             <p 
               onClick={onOpenGoalModal}
