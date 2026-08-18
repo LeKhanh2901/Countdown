@@ -198,12 +198,10 @@ export function useSupabaseData() {
     onError: (_err, _params, context) => {
       if (context?.prev) queryClient.setQueryData(queryKeys.tasks, context.prev);
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.tasks });
-    },
+    // No onSettled - optimistic update is sufficient, refetch may reorder items
   });
 
-  // ============= Toggle Task Mutation =============
+  // ============= Delete Task Mutation =============
 
   const toggleTaskMutation = useMutation({
     mutationFn: async (params: { taskId: string; isMaster: boolean; currentCompleted: boolean }) => {
@@ -226,9 +224,8 @@ export function useSupabaseData() {
     onError: (_err, _params, context) => {
       if (context?.prev) queryClient.setQueryData(queryKeys.tasks, context.prev);
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.tasks });
-    },
+    // No onSettled invalidate - optimistic update is already correct,
+    // and refetch may return stale data due to DB replication delay
   });
 
   // ============= Delete Task Mutation =============
@@ -252,9 +249,7 @@ export function useSupabaseData() {
     onError: (_err, _params, context) => {
       if (context?.prev) queryClient.setQueryData(queryKeys.tasks, context.prev);
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.tasks });
-    },
+    // No onSettled - optimistic update is sufficient, refetch may reorder items
   });
 
   // ============= Notification Mutations =============
@@ -312,5 +307,10 @@ export function useSupabaseData() {
       deleteTaskMutation.mutate({ taskId, isMaster }),
     markAllNotificationsRead: markAllReadMutation.mutate,
     clearAllNotifications: clearAllNotificationsMutation.mutate,
+    refetch: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.goal });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tasks });
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
+    },
   };
 }

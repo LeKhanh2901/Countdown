@@ -10,6 +10,7 @@ import { CountdownCard } from '@/components/CountdownCard';
 import { CalendarSection } from '@/components/CalendarSection';
 import { ChecklistSection } from '@/components/ChecklistSection';
 import { BottomNav } from '@/components/BottomNav';
+import { RefreshCw } from 'lucide-react';
 
 // Lazy load tab views (not needed on initial home render)
 const StatsView = React.lazy(() => import('@/components/StatsView').then(m => ({ default: m.StatsView })));
@@ -35,6 +36,7 @@ export function MyCountdownApp() {
     deleteTask,
     markAllNotificationsRead,
     clearAllNotifications,
+    refetch,
   } = useSupabaseData();
 
   const goal = dbGoal || defaultGoal;
@@ -172,6 +174,13 @@ export function MyCountdownApp() {
     else handleAddMasterTask(title, time, icon, category);
   }, [checklistTab, handleAddDailyTask, handleAddMasterTask]);
 
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const handleRefresh = useCallback(() => {
+    setIsRefreshing(true);
+    refetch();
+    setTimeout(() => setIsRefreshing(false), 1000);
+  }, [refetch]);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#F7F8FD] dark:bg-gray-950 flex items-center justify-center">
@@ -197,7 +206,15 @@ export function MyCountdownApp() {
         />
 
         <main className="flex-1 w-full mt-3 space-y-5 px-2">
-          {activeTab === 'home' && (
+          <button
+          onClick={handleRefresh}
+          className="fixed bottom-20 sm:bottom-4 right-1 z-50 w-8 h-8 rounded-full bg-white/90 dark:bg-gray-800/90 shadow-md border border-slate-100 dark:border-gray-700 text-indigo-500 hover:bg-indigo-50 dark:hover:bg-gray-700 transition-colors active:scale-90 flex items-center justify-center"
+          title="Làm mới dữ liệu"
+        >
+          <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+        </button>
+
+        {activeTab === 'home' && (
             <>
               <CountdownCard goal={goal} onOpenGoalModal={openGoalModal} />
               <CalendarSection
