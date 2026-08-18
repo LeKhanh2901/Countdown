@@ -10,12 +10,16 @@ import { CountdownCard } from '@/components/CountdownCard';
 import { CalendarSection } from '@/components/CalendarSection';
 import { ChecklistSection } from '@/components/ChecklistSection';
 import { BottomNav } from '@/components/BottomNav';
-import { GoalModal } from '@/components/GoalModal';
-import { SettingsModal } from '@/components/SettingsModal';
-import { StatsView } from '@/components/StatsView';
-import { GoalsView } from '@/components/GoalsView';
-import { QuickAddModal } from '@/components/QuickAddModal';
-import { NotificationsPanel } from '@/components/NotificationsPanel';
+
+// Lazy load tab views (not needed on initial home render)
+const StatsView = React.lazy(() => import('@/components/StatsView').then(m => ({ default: m.StatsView })));
+const GoalsView = React.lazy(() => import('@/components/GoalsView').then(m => ({ default: m.GoalsView })));
+
+// Lazy load modals (not needed on initial render)
+const GoalModal = React.lazy(() => import('@/components/GoalModal').then(m => ({ default: m.GoalModal })));
+const SettingsModal = React.lazy(() => import('@/components/SettingsModal').then(m => ({ default: m.SettingsModal })));
+const QuickAddModal = React.lazy(() => import('@/components/QuickAddModal').then(m => ({ default: m.QuickAddModal })));
+const NotificationsPanel = React.lazy(() => import('@/components/NotificationsPanel').then(m => ({ default: m.NotificationsPanel })));
 
 export function MyCountdownApp() {
   // Supabase data hook
@@ -217,15 +221,19 @@ export function MyCountdownApp() {
           )}
 
           {activeTab === 'stats' && (
-            <StatsView tasks={allTasks} activityDots={activityDots} />
+            <React.Suspense fallback={<div className="text-center py-10 text-sm text-gray-400">Đang tải...</div>}>
+              <StatsView tasks={allTasks} activityDots={activityDots} />
+            </React.Suspense>
           )}
 
           {activeTab === 'goals' && (
-            <GoalsView
-              currentGoal={goal}
-              onSelectMainGoal={handleSelectMainGoal}
-              onOpenNewGoalModal={openGoalModal}
-            />
+            <React.Suspense fallback={<div className="text-center py-10 text-sm text-gray-400">Đang tải...</div>}>
+              <GoalsView
+                currentGoal={goal}
+                onSelectMainGoal={handleSelectMainGoal}
+                onOpenNewGoalModal={openGoalModal}
+              />
+            </React.Suspense>
           )}
 
           {activeTab === 'settings' && (
@@ -253,38 +261,53 @@ export function MyCountdownApp() {
         />
       </div>
 
-      <GoalModal
-        isOpen={isGoalModalOpen}
-        onClose={closeGoalModal}
-        goal={goal}
-        onSaveGoal={saveGoal}
-      />
+      {/* Goal Edit Modal */}
+      {isGoalModalOpen && (
+        <React.Suspense fallback={null}>
+          <GoalModal isOpen={isGoalModalOpen} onClose={closeGoalModal} goal={goal} onSaveGoal={saveGoal} />
+        </React.Suspense>
+      )}
 
-      <SettingsModal
-        isOpen={isSettingsModalOpen}
-        onClose={closeSettingsModal}
-        soundEnabled={soundEnabled}
-        onToggleSound={handleToggleSound}
-        darkMode={darkMode}
-        onToggleDarkMode={handleToggleDarkMode}
-        onResetData={handleResetData}
-      />
+      {/* Settings Modal */}
+      {isSettingsModalOpen && (
+        <React.Suspense fallback={null}>
+          <SettingsModal
+            isOpen={isSettingsModalOpen}
+            onClose={closeSettingsModal}
+            soundEnabled={soundEnabled}
+            onToggleSound={handleToggleSound}
+            darkMode={darkMode}
+            onToggleDarkMode={handleToggleDarkMode}
+            onResetData={handleResetData}
+          />
+        </React.Suspense>
+      )}
 
-      <QuickAddModal
-        key={checklistTab}
-        isOpen={isQuickAddOpen}
-        onClose={closeQuickAdd}
-        onSubmit={handleQuickAddSubmit}
-        isDaily={checklistTab === 'daily'}
-      />
+      {/* Quick Add Modal */}
+      {isQuickAddOpen && (
+        <React.Suspense fallback={null}>
+          <QuickAddModal
+            key={checklistTab}
+            isOpen={isQuickAddOpen}
+            onClose={closeQuickAdd}
+            onSubmit={handleQuickAddSubmit}
+            isDaily={checklistTab === 'daily'}
+          />
+        </React.Suspense>
+      )}
 
-      <NotificationsPanel
-        isOpen={isNotificationsOpen}
-        onClose={closeNotifications}
-        notifications={notifications}
-        onMarkAllRead={markAllNotificationsRead}
-        onClearAll={clearAllNotifications}
-      />
+      {/* Notifications Panel */}
+      {isNotificationsOpen && (
+        <React.Suspense fallback={null}>
+          <NotificationsPanel
+            isOpen={isNotificationsOpen}
+            onClose={closeNotifications}
+            notifications={notifications}
+            onMarkAllRead={markAllNotificationsRead}
+            onClearAll={clearAllNotifications}
+          />
+        </React.Suspense>
+      )}
     </div>
   );
 }

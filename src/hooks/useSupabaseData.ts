@@ -172,7 +172,7 @@ export function useSupabaseData() {
         id, title, completed: false, time, date: isMaster ? null : date,
         icon, category, is_master: isMaster,
       });
-      return { ...params, id, completed: false, createdAt: Date.now() } as TaskItem;
+      return id;
     },
     onMutate: async (params) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.tasks });
@@ -207,12 +207,12 @@ export function useSupabaseData() {
 
   const toggleTaskMutation = useMutation({
     mutationFn: async (params: { taskId: string; isMaster: boolean }) => {
-      const { taskId } = params;
+      // Read current state from queryClient (avoids stale closure)
       const current = queryClient.getQueryData<{ daily: TaskItem[]; master: TaskItem[] }>(queryKeys.tasks);
       const all = current ? [...current.daily, ...current.master] : [];
-      const task = all.find((t) => t.id === taskId);
+      const task = all.find((t) => t.id === params.taskId);
       const newCompleted = task ? !task.completed : true;
-      await supabase.from('tasks').update({ completed: newCompleted }).eq('id', taskId);
+      await supabase.from('tasks').update({ completed: newCompleted }).eq('id', params.taskId);
     },
     onMutate: async (params) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.tasks });

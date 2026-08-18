@@ -24,10 +24,10 @@ export const CalendarYearView: React.FC<CalendarYearViewProps> = React.memo(({
   onChangeYear,
   activityDots,
 }) => {
-  // Memoize all 12 months' mini day previews - only recompute when year changes
+  // Memoize all 12 months' days - only recompute when year changes
   const allMonthsDays = useMemo(() => {
     return MONTH_NAMES.map((_, mIdx) =>
-      getMonthDays(currentYear, mIdx).slice(0, 28)
+      getMonthDays(currentYear, mIdx).filter((d) => d.isCurrentMonth)
     );
   }, [currentYear]);
 
