@@ -279,7 +279,7 @@ export const ChecklistSection: React.FC<ChecklistSectionProps> = React.memo(({
                     onDeleteMasterTask(task.id);
                   }
                 }}
-                className="opacity-0 group-hover:opacity-100 p-1 text-gray-300 hover:text-red-500 transition-all rounded"
+                className="p-1 text-red-400 hover:text-red-600 transition-all rounded"
                 title="Xóa công việc"
               >
                 <Trash2 className="w-3.5 h-3.5" />
