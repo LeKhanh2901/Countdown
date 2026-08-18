@@ -1,7 +1,7 @@
 {
   "crons": [
     {
-      "path": "/api/cron/reminders?secret=YOUR_CRON_SECRET",
+      "path": "/api/cron/reminders?secret=813bb7a9fa7be46cd92d56f03091b9163d2c91773c2be4071e17e6bb30af3dad",
       "schedule": "0 7 * * *"
     }
   ]
