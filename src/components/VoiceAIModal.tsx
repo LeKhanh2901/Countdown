@@ -6,20 +6,49 @@ import {
   Mic,
   MicOff,
   Send,
-  Sparkles,
   RotateCcw,
   Activity,
   Radio,
   Settings2,
   Volume2,
+  Loader2,
+  Bot,
+  User,
+  CheckCircle2,
 } from 'lucide-react';
+import confetti from 'canvas-confetti';
+import { Goal, MasterCategoryItem, WeightLog, WeightGoalProfile } from '../types';
 import { soundManager } from '../utils/soundEffects';
 import { voiceSynthesizer } from '../utils/speechSynthesis';
 
-interface VoiceAIModalProps {
+export interface VoiceAIModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCommandSubmit: (transcript: string) => void;
+  goal: Goal;
+  weightProfile: WeightGoalProfile;
+  weightLogs: WeightLog[];
+  masterCategories: MasterCategoryItem[];
+  selectedDateStr: string;
+  onAddWeightLog: (newLog: Omit<WeightLog, 'id' | 'createdAt'>) => void;
+  onDeleteAllWeightLogs?: () => void;
+  onDeleteWeightLog?: (id: string) => void;
+  onAddDailyTasks: (tasks: { title: string; time?: string; icon?: string; category?: string }[], date?: string) => void;
+  onDeleteDailyTasks?: (date?: string) => void;
+  onAddNotionTasks: (categoryIdentifier: string, tasks: { text: string; tag?: string; icon?: string }[]) => void;
+  onDeleteNotionTask?: (categoryIdentifier: string, taskText: string) => void;
+  onAddNotionLink: (categoryIdentifier: string, link: { title: string; url: string; type: string; description?: string }) => void;
+  onCreateNotionCategory: (title: string, subtitle: string, icon: string, tasks: string[], notes?: string) => void;
+  onUpdateGoal: (updates: { title?: string; targetDate?: string; quote?: string }) => void;
+  onUpdateWeightProfile: (updates: { targetWeight?: number; currentWeight?: number; heightCm?: number }) => void;
+  onOpenCategoryById?: (categoryId: string) => void;
+}
+
+interface DialogueTurn {
+  id: string;
+  sender: 'user' | 'ai';
+  text: string;
+  actionSummary?: string;
+  timestamp: number;
 }
 
 interface ISpeechRecognitionEvent {
@@ -61,20 +90,67 @@ interface IWindow extends Window {
   webkitAudioContext?: typeof AudioContext;
 }
 
+type VoiceState = 'listening' | 'thinking' | 'speaking' | 'paused';
+
 export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
   isOpen,
   onClose,
-  onCommandSubmit,
+  goal,
+  weightProfile,
+  weightLogs,
+  masterCategories,
+  selectedDateStr,
+  onAddWeightLog,
+  onDeleteAllWeightLogs,
+  onDeleteWeightLog,
+  onAddDailyTasks,
+  onDeleteDailyTasks,
+  onAddNotionTasks,
+  onDeleteNotionTask,
+  onAddNotionLink,
+  onCreateNotionCategory,
+  onUpdateGoal,
+  onUpdateWeightProfile,
 }) => {
   const [transcript, setTranscript] = useState<string>('');
   const [interimTranscript, setInterimTranscript] = useState<string>('');
-  const [isListening, setIsListening] = useState<boolean>(false);
+  const [voiceState, setVoiceState] = useState<VoiceState>('listening');
   const [systemStatus, setSystemStatus] = useState<string>('Khởi tạo hệ thống...');
+  const [dialogueHistory, setDialogueHistory] = useState<DialogueTurn[]>([
+    {
+      id: 'welcome',
+      sender: 'ai',
+      text: 'Chào bạn! Tôi là Voice AI. Hãy nói yêu cầu của bạn bằng tiếng Việt, tôi sẽ lắng nghe và phản hồi trực tiếp ngay tại đây.',
+      timestamp: Date.now(),
+    },
+  ]);
+  const [autoContinue, setAutoContinue] = useState<boolean>(true);
   const [showVoiceSettings, setShowVoiceSettings] = useState<boolean>(false);
   const [selectedVoiceId, setSelectedVoiceId] = useState<string>(() => voiceSynthesizer.getSelectedVoiceId());
   const [voiceRate, setVoiceRate] = useState<number>(() => voiceSynthesizer.getRate());
   const [availableVoices, setAvailableVoices] = useState<{ id: string; name: string; type: string }[]>([]);
 
+  const isOpenRef = useRef<boolean>(isOpen);
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+  }, [isOpen]);
+
+  const dialogueEndRef = useRef<HTMLDivElement>(null);
+  const isListeningRef = useRef<boolean>(false);
+  const recognitionRef = useRef<ISpeechRecognitionInstance | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const animationFrameRef = useRef<number | null>(null);
+  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const autoSendTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Direct DOM Refs for 60fps audio visualizer (0 React Re-renders)
+  const energyRingRef = useRef<HTMLDivElement>(null);
+  const coreSphereRef = useRef<HTMLDivElement>(null);
+  const eqBarsRef = useRef<(HTMLSpanElement | null)[]>([]);
+
+  // Load available voices
   useEffect(() => {
     function loadVoices() {
       const v = voiceSynthesizer.getAvailableVoices();
@@ -86,23 +162,10 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
     }
   }, []);
 
-  const isOpenRef = useRef<boolean>(isOpen);
+  // Scroll dialogue box
   useEffect(() => {
-    isOpenRef.current = isOpen;
-  }, [isOpen]);
-
-  const isListeningRef = useRef<boolean>(false);
-  const recognitionRef = useRef<ISpeechRecognitionInstance | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const micStreamRef = useRef<MediaStream | null>(null);
-  const animationFrameRef = useRef<number | null>(null);
-  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Direct DOM Refs for 60fps audio visualizer (0 React Re-renders)
-  const energyRingRef = useRef<HTMLDivElement>(null);
-  const coreSphereRef = useRef<HTMLDivElement>(null);
-  const eqBarsRef = useRef<(HTMLSpanElement | null)[]>([]);
+    dialogueEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [dialogueHistory, interimTranscript]);
 
   const applyAudioLevelToDOM = useCallback((level: number) => {
     if (energyRingRef.current) {
@@ -133,6 +196,10 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
       clearTimeout(silenceTimerRef.current);
       silenceTimerRef.current = null;
     }
+    if (autoSendTimerRef.current) {
+      clearTimeout(autoSendTimerRef.current);
+      autoSendTimerRef.current = null;
+    }
     if (animationFrameRef.current) {
       cancelAnimationFrame(animationFrameRef.current);
       animationFrameRef.current = null;
@@ -158,8 +225,8 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
       }
       audioContextRef.current = null;
     }
+    voiceSynthesizer.stop();
     isListeningRef.current = false;
-    setIsListening(false);
     applyAudioLevelToDOM(0);
   }, [applyAudioLevelToDOM]);
 
@@ -212,8 +279,17 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
     }
   }, [applyAudioLevelToDOM]);
 
+  // Forward declaration for execution
+  const executeUserQuery = useRef<(userQuery: string) => Promise<void>>(async () => {});
+
   const startSpeechRecognition = useCallback((SpeechRecognitionClass: SpeechRecognitionConstructor) => {
     try {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {}
+      }
+
       const recognition = new SpeechRecognitionClass();
       recognition.lang = 'vi-VN';
       recognition.continuous = true;
@@ -222,7 +298,7 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
 
       recognition.onstart = () => {
         isListeningRef.current = true;
-        setIsListening(true);
+        setVoiceState('listening');
         setSystemStatus('VOICE AI ONLINE • ĐANG LẮNG NGHE...');
       };
 
@@ -246,17 +322,29 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
         }
         setInterimTranscript(interimStr);
 
-        if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+        // Auto-send on pause after 1.8s of finished speech
+        if (autoSendTimerRef.current) clearTimeout(autoSendTimerRef.current);
+        if (finalStr.trim() || interimStr.trim()) {
+          autoSendTimerRef.current = setTimeout(() => {
+            setTranscript((latest) => {
+              const fullCommand = `${latest} ${interimStr}`.trim();
+              if (fullCommand) {
+                executeUserQuery.current(fullCommand);
+              }
+              return '';
+            });
+            setInterimTranscript('');
+          }, 1800);
+        }
       };
 
       recognition.onerror = (event: ISpeechRecognitionErrorEvent) => {
-        console.warn('Speech recognition error:', event.error);
         if (event.error === 'not-allowed') {
-          setSystemStatus('Chưa được cấp quyền truy cập Micro.');
+          setSystemStatus('Chưa cấp quyền Micro.');
           isListeningRef.current = false;
-          setIsListening(false);
+          setVoiceState('paused');
         } else if (event.error !== 'no-speech') {
-          setSystemStatus(`Lỗi nhận diện: ${event.error}`);
+          setSystemStatus(`Nhận diện giọng nói: ${event.error}`);
         }
       };
 
@@ -266,11 +354,9 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
             recognition.start();
           } catch {
             isListeningRef.current = false;
-            setIsListening(false);
           }
         } else {
           isListeningRef.current = false;
-          setIsListening(false);
         }
       };
 
@@ -282,7 +368,221 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
     }
   }, []);
 
-  // Initialize Speech Recognition and Audio Visualizer on Open (Only runs once when opened)
+  const startListeningSession = useCallback(() => {
+    voiceSynthesizer.stop();
+    setVoiceState('listening');
+    setTranscript('');
+    setInterimTranscript('');
+    const win = window as unknown as IWindow;
+    const SpeechRecognition = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      startSpeechRecognition(SpeechRecognition);
+    }
+  }, [startSpeechRecognition]);
+
+  // Execute full conversational query directly on Voice AI modal
+  executeUserQuery.current = async (queryText: string) => {
+    const cleanQuery = queryText.trim();
+    if (!cleanQuery) return;
+
+    if (autoSendTimerRef.current) clearTimeout(autoSendTimerRef.current);
+    soundManager.playVoiceExecute();
+
+    // Pause mic while AI processes
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {}
+    }
+    isListeningRef.current = false;
+
+    // Add user utterance to dialogue
+    const userTurn: DialogueTurn = {
+      id: `user_${Date.now()}`,
+      sender: 'user',
+      text: cleanQuery,
+      timestamp: Date.now(),
+    };
+    setDialogueHistory((prev) => [...prev, userTurn]);
+    setTranscript('');
+    setInterimTranscript('');
+
+    setVoiceState('thinking');
+    setSystemStatus('VOICE AI ĐANG XỬ LÝ & THỰC THI...');
+
+    try {
+      const response = await fetch('/api/gemini/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [
+            ...dialogueHistory.map((d) => ({
+              role: d.sender === 'user' ? 'user' : 'assistant',
+              content: d.text,
+            })),
+            { role: 'user', content: cleanQuery },
+          ],
+          context: {
+            goal,
+            weightProfile,
+            weightLogs,
+            masterCategories,
+            selectedDateStr,
+          },
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: Lỗi máy chủ`);
+      }
+
+      const data = await response.json();
+      const aiText = data.content || 'Tôi đã tiếp nhận yêu cầu của bạn.';
+      const executedActionsList: string[] = [];
+
+      // Execute tool actions in real-time
+      if (data.functionCalls && Array.isArray(data.functionCalls)) {
+        for (const fc of data.functionCalls) {
+          const args = (fc.args || {}) as Record<string, unknown>;
+
+          if (fc.name === 'log_weight') {
+            const weightVal = Number(args.weight);
+            const dateVal = (args.date as string) || new Date().toISOString().split('T')[0];
+            if (!isNaN(weightVal) && weightVal > 0) {
+              onAddWeightLog({
+                weight: weightVal,
+                date: dateVal,
+                notes: args.notes ? String(args.notes) : undefined,
+              });
+              executedActionsList.push(`⚖️ Đã ghi cân nặng ${weightVal}kg vào ngày ${dateVal}`);
+            }
+          } else if (fc.name === 'delete_all_weight_logs') {
+            if (onDeleteAllWeightLogs) {
+              onDeleteAllWeightLogs();
+              executedActionsList.push('🗑️ Đã xoá toàn bộ lịch sử cân nặng');
+            }
+          } else if (fc.name === 'delete_weight_log') {
+            if (onDeleteWeightLog && args.logId) {
+              onDeleteWeightLog(String(args.logId));
+              executedActionsList.push('🗑️ Đã xoá nhật ký cân nặng');
+            }
+          } else if (fc.name === 'add_daily_tasks') {
+            const rawTasks = args.tasks as { title: string; time?: string; icon?: string; category?: string }[];
+            if (Array.isArray(rawTasks) && rawTasks.length > 0) {
+              const targetDate = (args.date as string) || selectedDateStr || new Date().toISOString().split('T')[0];
+              onAddDailyTasks(rawTasks, targetDate);
+              executedActionsList.push(`📝 Đã thêm ${rawTasks.length} việc vào Checklist (${targetDate})`);
+            }
+          } else if (fc.name === 'delete_daily_tasks') {
+            if (onDeleteDailyTasks) {
+              const targetDate = (args.date as string) || selectedDateStr;
+              onDeleteDailyTasks(targetDate);
+              executedActionsList.push(`🗑️ Đã xoá các đầu việc ngày ${targetDate}`);
+            }
+          } else if (fc.name === 'add_notion_subtasks') {
+            const rawTasks = args.tasks as { text: string; tag?: string; icon?: string }[];
+            const catId = String(args.categoryIdentifier || '');
+            if (catId && Array.isArray(rawTasks) && rawTasks.length > 0) {
+              onAddNotionTasks(catId, rawTasks);
+              executedActionsList.push(`✨ Đã thêm ${rawTasks.length} đầu việc vào "${catId}"`);
+            }
+          } else if (fc.name === 'delete_notion_task') {
+            const catId = String(args.categoryIdentifier || '');
+            const taskText = String(args.taskText || '');
+            if (onDeleteNotionTask && catId && taskText) {
+              onDeleteNotionTask(catId, taskText);
+              executedActionsList.push(`🗑️ Đã xoá việc "${taskText}" khỏi "${catId}"`);
+            }
+          } else if (fc.name === 'add_notion_link') {
+            const catId = String(args.categoryIdentifier || '');
+            if (catId && args.title && args.url) {
+              onAddNotionLink(catId, {
+                title: String(args.title),
+                url: String(args.url),
+                type: String(args.type || 'website'),
+                description: args.description ? String(args.description) : undefined,
+              });
+              executedActionsList.push(`🔗 Đã lưu link "${args.title}" vào "${catId}"`);
+            }
+          } else if (fc.name === 'create_notion_category') {
+            if (args.title) {
+              const taskList = Array.isArray(args.tasks) ? (args.tasks as string[]) : [];
+              onCreateNotionCategory(
+                String(args.title),
+                String(args.subtitle || ''),
+                String(args.icon || '🌟'),
+                taskList,
+                args.notes ? String(args.notes) : undefined
+              );
+              executedActionsList.push(`🌟 Đã tạo danh mục mới "${args.title}"`);
+            }
+          } else if (fc.name === 'update_countdown_goal') {
+            onUpdateGoal({
+              title: args.title ? String(args.title) : undefined,
+              targetDate: args.targetDate ? String(args.targetDate) : undefined,
+              quote: args.quote ? String(args.quote) : undefined,
+            });
+            executedActionsList.push(`🎯 Đã cập nhật mục tiêu: "${args.title || goal.title}"`);
+          } else if (fc.name === 'update_weight_profile') {
+            onUpdateWeightProfile({
+              targetWeight: args.targetWeight ? Number(args.targetWeight) : undefined,
+              currentWeight: args.currentWeight ? Number(args.currentWeight) : undefined,
+              heightCm: args.heightCm ? Number(args.heightCm) : undefined,
+            });
+            executedActionsList.push(`⚖️ Đã cập nhật hồ sơ cân nặng`);
+          }
+        }
+      }
+
+      if (executedActionsList.length > 0) {
+        soundManager.playCelebration();
+        confetti({ particleCount: 40, spread: 50, origin: { y: 0.6 } });
+      }
+
+      // Add AI turn to dialogue
+      const aiTurn: DialogueTurn = {
+        id: `ai_${Date.now()}`,
+        sender: 'ai',
+        text: aiText,
+        actionSummary: executedActionsList.length > 0 ? executedActionsList.join(' • ') : undefined,
+        timestamp: Date.now(),
+      };
+      setDialogueHistory((prev) => [...prev, aiTurn]);
+
+      // Speak back the response
+      setVoiceState('speaking');
+      setSystemStatus('VOICE AI ĐANG TRẢ LỜI...');
+
+      voiceSynthesizer.speak(aiText, {
+        onEnd: () => {
+          if (isOpenRef.current && autoContinue) {
+            startListeningSession();
+          } else {
+            setVoiceState('paused');
+            setSystemStatus('ĐÃ HOÀN TẤT • NHẤN ĐỂ TIẾP TỤC NÓI');
+          }
+        },
+        onError: () => {
+          if (isOpenRef.current && autoContinue) {
+            startListeningSession();
+          }
+        },
+      });
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : 'Lỗi kết nối';
+      const errorTurn: DialogueTurn = {
+        id: `err_${Date.now()}`,
+        sender: 'ai',
+        text: `❌ Lỗi: ${errMsg}. Vui lòng thử lại.`,
+        timestamp: Date.now(),
+      };
+      setDialogueHistory((prev) => [...prev, errorTurn]);
+      setVoiceState('paused');
+      setSystemStatus('LỖI KẾT NỐI • NHẤN ĐỂ THỬ LẠI');
+    }
+  };
+
+  // Initialize Voice Session on Open
   useEffect(() => {
     if (!isOpen) return;
 
@@ -291,44 +591,30 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
 
     if (typeof window === 'undefined') return;
 
-    const win = window as unknown as IWindow;
-    const SpeechRecognition = win.SpeechRecognition || win.webkitSpeechRecognition;
-
-    if (!SpeechRecognition) {
-      setTimeout(() => setSystemStatus('Trình duyệt không hỗ trợ Web Speech API.'), 0);
-      return;
-    }
-
     const timer = setTimeout(() => {
       startAudioStream();
-      startSpeechRecognition(SpeechRecognition);
-    }, 0);
+      startListeningSession();
+    }, 100);
 
     return () => {
       clearTimeout(timer);
       cleanupAudioAndSpeech();
     };
-  }, [isOpen, cleanupAudioAndSpeech, startAudioStream, startSpeechRecognition]);
+  }, [isOpen, cleanupAudioAndSpeech, startAudioStream, startListeningSession]);
 
   const handleToggleMic = () => {
     soundManager.playClick();
-    if (isListening) {
+    if (voiceState === 'listening') {
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
-        } catch {
-          // ignore
-        }
+        } catch {}
       }
       isListeningRef.current = false;
-      setIsListening(false);
-      setSystemStatus('ĐÃ TẠM DỪNG THU ÂM');
+      setVoiceState('paused');
+      setSystemStatus('ĐÃ TẠM DỪNG • NHẤN ĐỂ NÓI TIẾP');
     } else {
-      const win = window as unknown as IWindow;
-      const SpeechRecognition = win.SpeechRecognition || win.webkitSpeechRecognition;
-      if (SpeechRecognition) {
-        startSpeechRecognition(SpeechRecognition);
-      }
+      startListeningSession();
     }
   };
 
@@ -339,26 +625,23 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
     setSystemStatus('VOICE AI ONLINE • ĐANG LẮNG NGHE...');
   };
 
-  const handleSubmit = (overrideText?: string) => {
-    const finalCommand = (overrideText || `${transcript} ${interimTranscript}`).trim();
-    if (!finalCommand) return;
-
-    soundManager.playVoiceExecute();
-    cleanupAudioAndSpeech();
-    onCommandSubmit(finalCommand);
-    onClose();
+  const handleManualSubmit = (overrideText?: string) => {
+    const fullText = (overrideText || `${transcript} ${interimTranscript}`).trim();
+    if (fullText) {
+      executeUserQuery.current(fullText);
+    }
   };
 
   if (!isOpen) return null;
 
-  const fullText = `${transcript} ${interimTranscript}`.trim();
+  const currentSpeechText = `${transcript} ${interimTranscript}`.trim();
 
   return (
-    <div className="fixed inset-0 z-[300] flex items-center justify-center px-2.5 py-3 sm:p-6 bg-slate-950/80 backdrop-blur-md animate-fadeIn">
+    <div className="fixed inset-0 z-[300] flex items-center justify-center px-2.5 py-3 sm:p-6 bg-slate-950/85 backdrop-blur-md animate-fadeIn">
       {/* Sci-Fi Voice Command HUD Panel */}
       <div className="relative w-full max-w-full sm:max-w-2xl lg:max-w-3xl bg-white dark:bg-gray-900 rounded-2xl sm:rounded-3xl shadow-2xl border border-sky-200 dark:border-sky-900/50 flex flex-col overflow-hidden max-h-[94vh] animate-scaleUp">
         {/* Header HUD Bar */}
-        <div className="px-3.5 sm:px-6 py-3 sm:py-4 border-b border-slate-100 dark:border-gray-800 flex items-center justify-between bg-gradient-to-r from-sky-500/10 via-indigo-500/5 to-transparent shrink-0">
+        <div className="px-3.5 sm:px-6 py-3 sm:py-3.5 border-b border-slate-100 dark:border-gray-800 flex items-center justify-between bg-gradient-to-r from-sky-500/10 via-indigo-500/5 to-transparent shrink-0">
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl bg-sky-500/20 flex items-center justify-center text-sky-600 dark:text-sky-400 shrink-0">
               <Radio className="w-4 h-4 sm:w-5 sm:h-5 animate-pulse" />
@@ -368,17 +651,39 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
                 <h2 className="text-xs sm:text-base font-black text-slate-900 dark:text-white tracking-wide uppercase font-mono truncate">
                   VOICE AI ASSISTANT
                 </h2>
-                <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-sky-100 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 shrink-0">
-                  LIVE
+                <span className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold shrink-0 ${
+                  voiceState === 'listening'
+                    ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-300'
+                    : voiceState === 'thinking'
+                    ? 'bg-purple-100 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 border border-purple-300 animate-pulse'
+                    : voiceState === 'speaking'
+                    ? 'bg-sky-100 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 border border-sky-300'
+                    : 'bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-slate-400'
+                }`}>
+                  {voiceState === 'listening' ? 'LISTENING' : voiceState === 'thinking' ? 'THINKING' : voiceState === 'speaking' ? 'SPEAKING' : 'PAUSED'}
                 </span>
               </div>
               <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
-                Lên lịch & điều khiển bằng giọng nói tiếng Việt
+                Đối thoại 2 chiều trực tiếp bằng giọng nói tiếng Việt
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 relative">
+            {/* Auto Continue Hands-Free Mode Toggle */}
+            <button
+              onClick={() => setAutoContinue((prev) => !prev)}
+              className={`px-2 py-1 rounded-xl text-[10px] font-mono font-bold transition-all flex items-center gap-1 ${
+                autoContinue
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
+                  : 'bg-slate-100 dark:bg-gray-800 text-slate-500'
+              }`}
+              title="Chế độ rảnh tay: Tự động đàm thoại qua lại liên tục"
+            >
+              <span>{autoContinue ? '⚡ RẢNH TAY' : 'TỰ BẤM'}</span>
+            </button>
+
+            {/* Voice Settings Trigger */}
             <button
               onClick={() => setShowVoiceSettings((prev) => !prev)}
               className={`p-1.5 sm:p-2 rounded-xl sm:rounded-2xl transition-colors ${
@@ -409,7 +714,7 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
                 {/* Voice Selection */}
                 <div className="mt-2.5">
                   <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-1">
-                    CHỌN GIỌNG NÓI ({availableVoices.length} loại giọng):
+                    CHỌN LOẠI GIỌNG NÓI ({availableVoices.length} loại giọng):
                   </label>
                   <select
                     value={selectedVoiceId}
@@ -468,7 +773,7 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
                     type="button"
                     onClick={() => {
                       voiceSynthesizer.speak(
-                        'Voice AI đã sẵn sàng lắng nghe và thực thi mọi yêu cầu của bạn!'
+                        'Voice AI đã sẵn sàng lắng nghe và trả lời bạn trực tiếp!'
                       );
                     }}
                     className="w-full py-1.5 px-3 rounded-xl bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/80 text-sky-600 dark:text-sky-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95"
@@ -491,69 +796,58 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
         </div>
 
         {/* Center Reactor Hologram Sphere Visualizer */}
-        <div className="relative py-4 sm:py-8 flex flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-transparent via-sky-50/30 dark:via-sky-950/20 to-transparent shrink-0">
-          {/* Futuristic Concentric Rings */}
-          <div className="relative w-44 h-44 sm:w-64 sm:h-64 flex items-center justify-center">
-            {/* 1. Radar Sonar Expanding Ripple Waves */}
+        <div className="relative py-3 sm:py-5 flex flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-transparent via-sky-50/30 dark:via-sky-950/20 to-transparent shrink-0">
+          {/* Concentric Rings */}
+          <div className="relative w-36 h-36 sm:w-48 sm:h-48 flex items-center justify-center">
+            {/* Radar Sonar Ripple */}
             <div className="absolute inset-0 rounded-full border border-sky-400/30 animate-voice-sonar-1 pointer-events-none" />
             <div className="absolute inset-0 rounded-full border border-sky-400/30 animate-voice-sonar-2 pointer-events-none" />
-            <div className="absolute inset-0 rounded-full border border-sky-400/30 animate-voice-sonar-3 pointer-events-none" />
 
-            {/* 2. Outermost Segmented HUD Compass Ring */}
+            {/* Outermost Segmented HUD Ring */}
             <div className="absolute inset-0 rounded-full border border-dashed border-sky-400/40 animate-voice-spin-slow" />
 
-            {/* 3. Outer Rotating Dashed Ring */}
-            <div className="absolute inset-2.5 sm:inset-3 rounded-full border-2 border-dashed border-sky-500/50 animate-voice-spin-rev-slow" />
-
-            {/* 4. Planetary Orbiting Gyro Ellipses */}
-            <div className="absolute inset-5 sm:inset-6 rounded-full border border-sky-400/60 animate-voice-orbit-tilt-1 pointer-events-none">
+            {/* Orbiting Gyros */}
+            <div className="absolute inset-3 sm:inset-4 rounded-full border border-sky-400/60 animate-voice-orbit-tilt-1 pointer-events-none">
               <span className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 sm:w-2 h-1.5 sm:h-2 rounded-full bg-sky-500 shadow-sm" />
             </div>
-            <div className="absolute inset-5 sm:inset-6 rounded-full border border-sky-500/50 animate-voice-orbit-tilt-2 pointer-events-none">
-              <span className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-1.5 sm:w-2 h-1.5 sm:h-2 rounded-full bg-indigo-500 shadow-sm" />
-            </div>
 
-            {/* 5. Middle Segmented Gear Ring */}
-            <div className="absolute inset-7 sm:inset-9 rounded-full border-2 border-sky-400/60 border-t-transparent border-b-transparent animate-voice-spin-medium" />
-
-            {/* 6. Sound-Reactive Expanding Energy Wave Ring (Direct Ref) */}
+            {/* Sound-Reactive Expanding Energy Wave Ring */}
             <div
               ref={energyRingRef}
-              className="absolute inset-9 sm:inset-12 rounded-full border-2 border-sky-400/80 transition-transform duration-75 ease-out pointer-events-none"
+              className="absolute inset-6 sm:inset-8 rounded-full border-2 border-sky-400/80 transition-transform duration-75 ease-out pointer-events-none"
             />
 
-            {/* 7. Inner High-Speed Laser Ring */}
-            <div className="absolute inset-11 sm:inset-14 rounded-full border border-sky-400/50 border-r-transparent border-l-transparent animate-voice-spin-fast pointer-events-none" />
-
-            {/* 8. Core Interactive Sphere (Direct Ref) */}
+            {/* Core Interactive Sphere */}
             <div
               ref={coreSphereRef}
-              className={`relative w-20 h-20 sm:w-28 sm:h-28 rounded-full flex items-center justify-center text-white shadow-xl transition-all duration-150 cursor-pointer ${
-                isListening
-                  ? 'bg-gradient-to-tr from-sky-600 via-indigo-600 to-sky-500 hover:from-sky-500 hover:to-indigo-500'
+              className={`relative w-16 h-16 sm:w-22 sm:h-22 rounded-full flex items-center justify-center text-white shadow-xl transition-all duration-150 cursor-pointer ${
+                voiceState === 'listening'
+                  ? 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-sky-500 shadow-emerald-500/30'
+                  : voiceState === 'thinking'
+                  ? 'bg-gradient-to-tr from-purple-600 via-indigo-600 to-violet-500 animate-pulse shadow-purple-500/30'
+                  : voiceState === 'speaking'
+                  ? 'bg-gradient-to-tr from-sky-600 via-indigo-600 to-sky-400 shadow-sky-500/30'
                   : 'bg-gradient-to-tr from-gray-500 to-slate-600'
               }`}
               onClick={handleToggleMic}
-              title={isListening ? 'Nhấn để tạm dừng' : 'Nhấn để tiếp tục nghe'}
+              title={voiceState === 'listening' ? 'Nhấn để tạm dừng' : 'Nhấn để tiếp tục nói'}
             >
-              {/* Inner Reactor Grid Pattern */}
-              <div className="absolute inset-1.5 sm:inset-2 rounded-full border border-white/30 bg-sky-500/30 flex items-center justify-center backdrop-blur-xs">
-                {isListening ? (
-                  <Activity className="w-6 h-6 sm:w-10 sm:h-10 text-white animate-pulse" />
+              <div className="absolute inset-1.5 rounded-full border border-white/30 bg-white/10 flex items-center justify-center backdrop-blur-xs">
+                {voiceState === 'thinking' ? (
+                  <Loader2 className="w-6 h-6 sm:w-8 sm:h-8 text-white animate-spin" />
+                ) : voiceState === 'speaking' ? (
+                  <Volume2 className="w-6 h-6 sm:w-8 sm:h-8 text-white animate-pulse" />
+                ) : voiceState === 'listening' ? (
+                  <Activity className="w-6 h-6 sm:w-8 sm:h-8 text-white animate-pulse" />
                 ) : (
-                  <MicOff className="w-6 h-6 sm:w-9 sm:h-9 text-white/90" />
+                  <MicOff className="w-6 h-6 sm:w-8 sm:h-8 text-white/90" />
                 )}
-              </div>
-
-              {/* Orbiting Photon on Core */}
-              <div className="absolute inset-0 rounded-full animate-voice-spin-fast">
-                <span className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2 sm:w-2.5 h-2 sm:h-2.5 rounded-full bg-white shadow-md" />
               </div>
             </div>
           </div>
 
-          {/* Equalizer Frequency Spectrum Bars (Direct Ref) */}
-          <div className="flex items-center justify-center gap-1 sm:gap-1.5 h-6 sm:h-8 mt-3 sm:mt-5 px-3 sm:px-4 py-1 rounded-2xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700">
+          {/* Equalizer Frequency Spectrum Bars */}
+          <div className="flex items-center justify-center gap-1 sm:gap-1.5 h-5 sm:h-6 mt-2 sm:mt-3 px-3 py-1 rounded-2xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700">
             {Array.from({ length: 18 }).map((_, idx) => (
               <span
                 key={idx}
@@ -567,50 +861,105 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
           </div>
 
           {/* System Status Readout Badge */}
-          <div className="mt-2 sm:mt-3 flex items-center gap-1.5 sm:gap-2 font-mono text-[10px] sm:text-xs uppercase tracking-wider text-slate-700 dark:text-slate-300 font-bold bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 px-3 py-0.5 sm:px-3.5 sm:py-1 rounded-full max-w-[90%] truncate">
-            <span className={`w-2 h-2 rounded-full shrink-0 ${isListening ? 'bg-emerald-500 animate-ping' : 'bg-amber-500'}`} />
+          <div className="mt-2 flex items-center gap-1.5 sm:gap-2 font-mono text-[10px] sm:text-xs uppercase tracking-wider text-slate-700 dark:text-slate-300 font-bold bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 px-3 py-0.5 rounded-full max-w-[90%] truncate">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                voiceState === 'listening'
+                  ? 'bg-emerald-500 animate-ping'
+                  : voiceState === 'thinking'
+                  ? 'bg-purple-500 animate-pulse'
+                  : voiceState === 'speaking'
+                  ? 'bg-sky-500 animate-ping'
+                  : 'bg-amber-500'
+              }`}
+            />
             <span className="truncate">{systemStatus}</span>
           </div>
         </div>
 
-        {/* Live Transcript Display Box */}
-        <div className="px-3.5 sm:px-6 pb-2 sm:pb-3 flex-1 overflow-y-auto min-h-0">
-          <div className="w-full min-h-[72px] sm:min-h-[100px] max-h-[110px] sm:max-h-[150px] overflow-y-auto rounded-xl sm:rounded-2xl bg-slate-50 dark:bg-gray-800/70 border border-slate-200 dark:border-gray-700 p-3 sm:p-4 font-mono text-xs sm:text-sm leading-relaxed custom-scrollbar">
-            {fullText ? (
-              <p className="text-slate-800 dark:text-gray-100 font-medium whitespace-pre-wrap break-words">
-                {transcript}
-                {interimTranscript && (
-                  <span className="text-sky-600 dark:text-sky-400 italic"> {interimTranscript}</span>
+        {/* Live Interactive Dialogue Screen */}
+        <div className="px-3.5 sm:px-6 pb-2 flex-1 overflow-y-auto min-h-0 space-y-2.5 custom-scrollbar">
+          {dialogueHistory.map((turn) => {
+            const isUser = turn.sender === 'user';
+            return (
+              <div
+                key={turn.id}
+                className={`flex gap-2 sm:gap-2.5 ${isUser ? 'justify-end' : 'justify-start'}`}
+              >
+                {!isUser && (
+                  <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 text-white flex items-center justify-center shadow-xs shrink-0 mt-0.5">
+                    <Bot className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  </div>
                 )}
-                <span className="inline-block w-1.5 sm:w-2 h-3.5 sm:h-4 bg-sky-500 ml-1.5 animate-pulse" />
-              </p>
-            ) : (
-              <div className="h-full flex flex-col items-center justify-center text-center py-1 sm:py-2 text-slate-500 dark:text-slate-400 text-[11px] sm:text-sm">
-                <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 mb-0.5 sm:mb-1 text-sky-500" />
-                <p className="font-semibold text-slate-700 dark:text-slate-200">Hãy nói yêu cầu của bạn bằng tiếng Việt...</p>
-                <p className="text-[10px] sm:text-xs text-slate-400 dark:text-slate-500 mt-0.5 truncate max-w-full">
-                  Ví dụ: &quot;Ghi cân nặng hôm nay 65.2kg&quot; hoặc &quot;Thêm việc chạy bộ 30p&quot;
-                </p>
+
+                <div
+                  className={`max-w-[85%] rounded-2xl p-2.5 sm:p-3 text-xs sm:text-sm leading-relaxed ${
+                    isUser
+                      ? 'bg-sky-600 text-white rounded-br-xs font-mono'
+                      : 'bg-slate-100 dark:bg-gray-800 text-slate-800 dark:text-gray-100 rounded-bl-xs border border-slate-200/80 dark:border-gray-700'
+                  }`}
+                >
+                  <p className="whitespace-pre-wrap">{turn.text}</p>
+
+                  {/* Action tags confirmation badge */}
+                  {turn.actionSummary && (
+                    <div className="mt-1.5 pt-1.5 border-t border-slate-200 dark:border-gray-700 flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>{turn.actionSummary}</span>
+                    </div>
+                  )}
+
+                  {!isUser && (
+                    <div className="mt-1 flex justify-end">
+                      <button
+                        onClick={() => voiceSynthesizer.speak(turn.text)}
+                        className="text-[10px] text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-0.5"
+                      >
+                        <Volume2 className="w-3 h-3" />
+                        <span>Nghe lại</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {isUser && (
+                  <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-xl bg-slate-200 dark:bg-gray-700 text-slate-700 dark:text-gray-200 flex items-center justify-center shrink-0 mt-0.5">
+                    <User className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            );
+          })}
+
+          {/* Live speech interim stream bubble */}
+          {currentSpeechText && voiceState === 'listening' && (
+            <div className="flex gap-2 justify-end animate-fadeIn">
+              <div className="max-w-[85%] rounded-2xl p-2.5 bg-sky-50 dark:bg-sky-950/40 border border-sky-300 dark:border-sky-800 text-sky-800 dark:text-sky-200 text-xs font-mono">
+                <span>{transcript}</span>
+                {interimTranscript && <span className="italic font-normal"> {interimTranscript}</span>}
+                <span className="inline-block w-1.5 h-3 bg-sky-500 ml-1 animate-pulse" />
+              </div>
+            </div>
+          )}
+
+          <div ref={dialogueEndRef} />
         </div>
 
         {/* Quick Voice Command Samples */}
-        <div className="px-3.5 sm:px-6 py-1.5 sm:py-2 flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none shrink-0 bg-slate-50/50 dark:bg-gray-800/40">
+        <div className="px-3.5 sm:px-6 py-1.5 flex items-center gap-1.5 overflow-x-auto scrollbar-none shrink-0 bg-slate-50/50 dark:bg-gray-800/40">
           <span className="text-[9px] sm:text-xs font-mono uppercase text-slate-500 dark:text-slate-400 font-bold tracking-wider whitespace-nowrap shrink-0">
             MẪU LỆNH:
           </span>
           {[
-            'Ghi cân 65.5kg sáng nay',
+            'Ghi cân 56.5kg hôm nay',
             'Thêm việc chạy bộ 30p lúc 06:30',
-            'Tạo checklist 5 bước skincare',
             'Đổi mục tiêu sang 31/12/2026',
+            'Chào bạn, hôm nay tôi có những việc gì?',
           ].map((cmd, cIdx) => (
             <button
               key={cIdx}
-              onClick={() => handleSubmit(cmd)}
-              className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-white dark:bg-gray-800 hover:bg-slate-100 dark:hover:bg-gray-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-gray-700 text-[10px] sm:text-xs font-mono font-medium whitespace-nowrap transition-all flex items-center gap-1 shrink-0 active:scale-95 shadow-2xs"
+              onClick={() => handleManualSubmit(cmd)}
+              className="px-2 sm:px-3 py-1 rounded-lg sm:rounded-xl bg-white dark:bg-gray-800 hover:bg-slate-100 dark:hover:bg-gray-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-gray-700 text-[10px] sm:text-xs font-mono font-medium whitespace-nowrap transition-all flex items-center gap-1 shrink-0 active:scale-95 shadow-2xs"
             >
               <span className="text-sky-600 dark:text-sky-400 font-bold">⚡</span>
               <span>{cmd}</span>
@@ -623,25 +972,29 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
           <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               onClick={handleToggleMic}
-              className={`p-2 sm:px-3 sm:py-2 rounded-xl sm:rounded-2xl border transition-all flex items-center gap-1.5 text-[11px] sm:text-xs font-mono font-bold ${
-                isListening
+              className={`p-2 sm:px-3.5 sm:py-2 rounded-xl sm:rounded-2xl border transition-all flex items-center gap-1.5 text-[11px] sm:text-xs font-mono font-bold ${
+                voiceState === 'listening'
                   ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-100'
-                  : 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800 text-sky-600 dark:text-sky-400 hover:bg-sky-100'
+                  : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100'
               }`}
-              title={isListening ? 'Tạm dừng nghe' : 'Tiếp tục nghe'}
+              title={voiceState === 'listening' ? 'Tạm dừng nghe' : 'Tiếp tục nói'}
             >
-              {isListening ? <Mic className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-600 dark:text-rose-400" /> : <MicOff className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-600 dark:text-sky-400" />}
-              <span className="hidden sm:inline">{isListening ? 'TẠM DỪNG' : 'TIẾP TỤC'}</span>
+              {voiceState === 'listening' ? (
+                <Mic className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-600 dark:text-rose-400 animate-pulse" />
+              ) : (
+                <MicOff className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-emerald-400" />
+              )}
+              <span className="hidden sm:inline">{voiceState === 'listening' ? 'TẠM DỪNG' : 'BẬT MIC'}</span>
             </button>
 
             <button
               onClick={handleClear}
-              disabled={!fullText}
+              disabled={!currentSpeechText}
               className="p-2 sm:px-3 sm:py-2 rounded-xl sm:rounded-2xl bg-white dark:bg-gray-800 hover:bg-slate-100 dark:hover:bg-gray-700 disabled:opacity-40 border border-slate-200 dark:border-gray-700 text-slate-700 dark:text-slate-200 text-[11px] sm:text-xs font-mono font-bold transition-all flex items-center gap-1.5"
               title="Nói lại từ đầu"
             >
               <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              <span className="hidden sm:inline">NÓI LẠI</span>
+              <span className="hidden sm:inline">XÓA CÂU</span>
             </button>
           </div>
 
@@ -650,16 +1003,20 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
               onClick={onClose}
               className="px-3 py-2 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl bg-white dark:bg-gray-800 hover:bg-slate-100 dark:hover:bg-gray-700 border border-slate-200 dark:border-gray-700 text-slate-700 dark:text-slate-200 text-[11px] sm:text-xs font-mono font-bold transition-all"
             >
-              HỦY
+              ĐÓNG
             </button>
 
             <button
-              onClick={() => handleSubmit()}
-              disabled={!fullText.trim()}
+              onClick={() => handleManualSubmit()}
+              disabled={!currentSpeechText.trim() || voiceState === 'thinking'}
               className="px-3.5 py-2 sm:px-5 sm:py-2 rounded-xl sm:rounded-2xl bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white font-mono font-bold text-[11px] sm:text-xs uppercase tracking-wider shadow-md shadow-sky-500/20 transition-all flex items-center gap-1.5 active:scale-95"
             >
-              <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              <span>THỰC THI</span>
+              {voiceState === 'thinking' ? (
+                <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" />
+              ) : (
+                <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              )}
+              <span>GỬI LỆNH</span>
             </button>
           </div>
         </div>

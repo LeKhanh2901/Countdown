@@ -873,14 +873,29 @@ export const GeminiAssistantModal: React.FC<GeminiAssistantModalProps> = React.m
       </div>
 
       {/* Voice AI Hologram Reactor Modal */}
-      <VoiceAIModal
-        isOpen={isVoiceModalOpen}
-        onClose={() => setIsVoiceModalOpen(false)}
-        onCommandSubmit={(command) => {
-          setIsVoiceModalOpen(false);
-          handleSendMessage(command);
-        }}
-      />
+      {isVoiceModalOpen && (
+        <VoiceAIModal
+          isOpen={isVoiceModalOpen}
+          onClose={() => setIsVoiceModalOpen(false)}
+          goal={goal}
+          weightProfile={weightProfile}
+          weightLogs={weightLogs}
+          masterCategories={masterCategories}
+          selectedDateStr={selectedDateStr}
+          onAddWeightLog={onAddWeightLog}
+          onDeleteAllWeightLogs={onDeleteAllWeightLogs}
+          onDeleteWeightLog={onDeleteWeightLog}
+          onAddDailyTasks={onAddDailyTasks}
+          onDeleteDailyTasks={onDeleteDailyTasks}
+          onAddNotionTasks={onAddNotionTasks}
+          onDeleteNotionTask={onDeleteNotionTask}
+          onAddNotionLink={onAddNotionLink}
+          onCreateNotionCategory={onCreateNotionCategory}
+          onUpdateGoal={onUpdateGoal}
+          onUpdateWeightProfile={onUpdateWeightProfile}
+          onOpenCategoryById={onOpenCategoryById}
+        />
+      )}
     </div>
   );
 });
