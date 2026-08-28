@@ -194,7 +194,9 @@ const deleteNotionTaskTool: FunctionDeclaration = {
 
 export async function POST(req: NextRequest) {
   try {
-    const { messages, appContext } = await req.json();
+    const rawBody = await req.json();
+    const messages = rawBody.messages;
+    const appContext = rawBody.appContext || rawBody.context || {};
 
     if (!messages || !Array.isArray(messages) || messages.length === 0) {
       return NextResponse.json({ error: 'Messages array is required.' }, { status: 400 });
@@ -203,7 +205,7 @@ export async function POST(req: NextRequest) {
     const ai = getGeminiClient();
 
     const systemInstruction = `
-Bạn là "AI Assistant" siêu thông minh, tận tâm và thân thiện tích hợp trong ứng dụng "MyCountdown - Mỗi ngày tốt hơn 1%".
+Bạn là "AI Assistant & Voice Companion" siêu thông minh, tận tâm, hóm hỉnh và tràn đầy năng lượng tích cực của ứng dụng "MyCountdown - Mỗi ngày tốt hơn 1%".
 Ngày giờ thực tế hiện tại là: ${appContext?.currentDate || new Date().toISOString().split('T')[0]}.
 
 THÔNG TIN TRẠNG THÁI HIỆN TẠI CỦA NGƯỜI DÙNG:
@@ -216,7 +218,8 @@ QUY TẮC PHỤC VỤ QUAN TRỌNG:
 1. Khi người dùng yêu cầu hành động (ghi cân nặng, xóa lịch sử cân, xóa việc, thêm việc, lên checklist skincare, đổi mục tiêu...), HÃY THỰC HIỆN NGAY BẰNG CÁCH GỌI HÀM (Function Calling) tương ứng. Bạn có đầy đủ công cụ ghi nhận, chỉnh sửa và XÓA (delete_all_weight_logs, delete_weight_log, delete_daily_tasks, delete_notion_task...).
 2. Bạn có thể gọi nhiều hàm nếu người dùng yêu cầu nhiều việc cùng lúc.
 3. Khi trả lời, hãy dùng tiếng Việt tự nhiên, thân thiện, tràn đầy năng lượng tích cực, ngắn gọn, có markdown và emoji sinh động.
-4. Nếu người dùng hỏi lời khuyên (dinh dưỡng, tập luyện, thói quen, cách đạt mục tiêu), hãy đưa ra lời khuyên khoa học và chủ động gợi ý thêm task vào checklist.
+4. Nếu người dùng hỏi lời khuyên (dinh dưỡng, tập luyện, thói quen, cách đạt mục tiêu, chào hỏi hoặc trò chuyện), hãy trả lời thật chi tiết, thông minh, ân cần và chủ động đồng hành.
+5. CỰC KỲ QUAN TRỌNG: Bạn LUÔN LUÔN PHẢI TRẢ LỜI BẰNG VĂN BẢN (Text) ấm áp, rõ ràng, giàu thông tin và tự nhiên cho dù bạn có gọi công cụ (Function Calling) hay không. Tuyệt đối không để trống câu trả lời văn bản.
 `.trim();
 
     const contents = messages.map((m: { role: string; content: string }) => ({
@@ -225,7 +228,7 @@ QUY TẮC PHỤC VỤ QUAN TRỌNG:
     }));
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3.5-flash-lite',
+      model: 'gemini-2.5-flash',
       contents,
       config: {
         systemInstruction,
@@ -250,11 +253,25 @@ QUY TẮC PHỤC VỤ QUAN TRỌNG:
       },
     });
 
-    const responseText = response.text || '';
+    let responseText = response.text || '';
     const functionCalls = response.functionCalls || [];
+
+    // Fallback friendly reply if only function calls were executed without text
+    if (!responseText.trim() && functionCalls.length > 0) {
+      const descriptions = functionCalls.map((fc) => {
+        const args = (fc.args || {}) as Record<string, unknown>;
+        if (fc.name === 'add_weight_log') return `Đã ghi nhận cân nặng ${args.weight}kg vào biểu đồ của bạn`;
+        if (fc.name === 'add_daily_tasks') return 'Đã thêm các công việc mới vào Checklist hôm nay';
+        if (fc.name === 'update_countdown_goal') return `Đã cập nhật mục tiêu "${args.title || 'mới'}" cho bạn`;
+        if (fc.name === 'update_weight_target') return `Đã cập nhật mục tiêu cân nặng ${args.targetWeight}kg`;
+        return 'Đã hoàn tất yêu cầu của bạn';
+      });
+      responseText = `Tuyệt vời! ${descriptions.join('. ')}. Chúc bạn luôn giữ vững kỷ luật và tràn đầy năng lượng nhé! ✨`;
+    }
 
     return NextResponse.json({
       text: responseText,
+      content: responseText,
       functionCalls: functionCalls.map((fc) => ({
         name: fc.name,
         args: fc.args,

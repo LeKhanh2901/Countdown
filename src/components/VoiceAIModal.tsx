@@ -428,18 +428,21 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: [
-            ...dialogueHistory.map((d) => ({
-              role: d.sender === 'user' ? 'user' : 'assistant',
-              content: d.text,
-            })),
+            ...dialogueHistory
+              .filter((d) => d.id !== 'welcome')
+              .map((d) => ({
+                role: d.sender === 'user' ? 'user' : 'assistant',
+                content: d.text,
+              })),
             { role: 'user', content: cleanQuery },
           ],
-          context: {
+          appContext: {
             goal,
             weightProfile,
             weightLogs,
             masterCategories,
             selectedDateStr,
+            currentDate: new Date().toISOString().split('T')[0],
           },
         }),
       });
@@ -449,7 +452,6 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
       }
 
       const data = await response.json();
-      const aiText = data.content || 'Tôi đã tiếp nhận yêu cầu của bạn.';
       const executedActionsList: string[] = [];
 
       // Execute tool actions in real-time
@@ -457,16 +459,18 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
         for (const fc of data.functionCalls) {
           const args = (fc.args || {}) as Record<string, unknown>;
 
-          if (fc.name === 'log_weight') {
+          if (fc.name === 'add_weight_log' || fc.name === 'log_weight') {
             const weightVal = Number(args.weight);
-            const dateVal = (args.date as string) || new Date().toISOString().split('T')[0];
+            const dateVal = (args.date as string) || selectedDateStr || new Date().toISOString().split('T')[0];
             if (!isNaN(weightVal) && weightVal > 0) {
               onAddWeightLog({
                 weight: weightVal,
                 date: dateVal,
                 notes: args.notes ? String(args.notes) : undefined,
+                waist: args.waist ? Number(args.waist) : undefined,
+                bodyFat: args.bodyFat ? Number(args.bodyFat) : undefined,
               });
-              executedActionsList.push(`⚖️ Đã ghi cân nặng ${weightVal}kg vào ngày ${dateVal}`);
+              executedActionsList.push(`⚖️ Đã ghi cân nặng ${weightVal}kg (${dateVal})`);
             }
           } else if (fc.name === 'delete_all_weight_logs') {
             if (onDeleteAllWeightLogs) {
@@ -474,9 +478,10 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
               executedActionsList.push('🗑️ Đã xoá toàn bộ lịch sử cân nặng');
             }
           } else if (fc.name === 'delete_weight_log') {
-            if (onDeleteWeightLog && args.logId) {
-              onDeleteWeightLog(String(args.logId));
-              executedActionsList.push('🗑️ Đã xoá nhật ký cân nặng');
+            const idOrDate = args.id || args.date || args.idOrDate;
+            if (onDeleteWeightLog && idOrDate) {
+              onDeleteWeightLog(String(idOrDate));
+              executedActionsList.push(`🗑️ Đã xoá nhật ký cân nặng ${idOrDate}`);
             }
           } else if (fc.name === 'add_daily_tasks') {
             const rawTasks = args.tasks as { title: string; time?: string; icon?: string; category?: string }[];
@@ -491,7 +496,7 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
               onDeleteDailyTasks(targetDate);
               executedActionsList.push(`🗑️ Đã xoá các đầu việc ngày ${targetDate}`);
             }
-          } else if (fc.name === 'add_notion_subtasks') {
+          } else if (fc.name === 'add_notion_tasks' || fc.name === 'add_notion_subtasks') {
             const rawTasks = args.tasks as { text: string; tag?: string; icon?: string }[];
             const catId = String(args.categoryIdentifier || '');
             if (catId && Array.isArray(rawTasks) && rawTasks.length > 0) {
@@ -535,7 +540,7 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
               quote: args.quote ? String(args.quote) : undefined,
             });
             executedActionsList.push(`🎯 Đã cập nhật mục tiêu: "${args.title || goal.title}"`);
-          } else if (fc.name === 'update_weight_profile') {
+          } else if (fc.name === 'update_weight_target' || fc.name === 'update_weight_profile') {
             onUpdateWeightProfile({
               targetWeight: args.targetWeight ? Number(args.targetWeight) : undefined,
               currentWeight: args.currentWeight ? Number(args.currentWeight) : undefined,
@@ -545,6 +550,13 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
           }
         }
       }
+
+      const aiText =
+        data.text ||
+        data.content ||
+        (executedActionsList.length > 0
+          ? `Tuyệt vời! ${executedActionsList.join('. ')}. Chúc bạn luôn giữ vững kỷ luật và tràn đầy năng lượng nhé! ✨`
+          : 'Tôi luôn sẵn sàng lắng nghe và hỗ trợ bạn!');
 
       if (executedActionsList.length > 0) {
         soundManager.playCelebration();
