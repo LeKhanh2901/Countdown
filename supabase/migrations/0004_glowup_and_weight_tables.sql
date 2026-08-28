@@ -83,8 +83,34 @@ DROP TRIGGER IF EXISTS weight_profile_updated_at ON weight_profile;
 CREATE TRIGGER weight_profile_updated_at BEFORE UPDATE ON weight_profile
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
--- 7. Kích hoạt Supabase Realtime cho các bảng mới
-ALTER PUBLICATION supabase_realtime ADD TABLE master_categories;
-ALTER PUBLICATION supabase_realtime ADD TABLE weight_logs;
-ALTER PUBLICATION supabase_realtime ADD TABLE weight_profile;
-ALTER PUBLICATION supabase_realtime ADD TABLE daily_progress;
+-- 7. Kích hoạt Supabase Realtime cho các bảng mới (bỏ qua nếu đã tồn tại)
+DO $$
+BEGIN
+  BEGIN
+    ALTER PUBLICATION supabase_realtime ADD TABLE master_categories;
+  EXCEPTION WHEN OTHERS THEN NULL;
+  END;
+  BEGIN
+    ALTER PUBLICATION supabase_realtime ADD TABLE weight_logs;
+  EXCEPTION WHEN OTHERS THEN NULL;
+  END;
+  BEGIN
+    ALTER PUBLICATION supabase_realtime ADD TABLE weight_profile;
+  EXCEPTION WHEN OTHERS THEN NULL;
+  END;
+  BEGIN
+    ALTER PUBLICATION supabase_realtime ADD TABLE daily_progress;
+  EXCEPTION WHEN OTHERS THEN NULL;
+  END;
+END $$;
+
+-- 8. Bảng ai_messages (Lưu lịch sử đàm thoại AI Assistant)
+CREATE TABLE IF NOT EXISTS ai_messages (
+  id TEXT PRIMARY KEY,
+  role TEXT NOT NULL,
+  content TEXT NOT NULL,
+  executed_actions JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_messages_created_at ON ai_messages(created_at DESC);
