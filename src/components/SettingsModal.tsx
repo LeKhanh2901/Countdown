@@ -251,15 +251,16 @@ const AIVoiceOutputSetting: React.FC = () => {
 
           {/* Speed / Rate Selector */}
           <div className="flex items-center justify-between flex-wrap gap-1.5 pt-0.5">
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 flex-wrap">
               <span className="text-[10px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider">
                 TỐC ĐỘ:
               </span>
               {[
                 { val: 1.0, label: '1.0x' },
-                { val: 1.15, label: '1.15x' },
-                { val: 1.25, label: '1.25x ⭐' },
+                { val: 1.25, label: '1.25x' },
                 { val: 1.35, label: '1.35x' },
+                { val: 1.5, label: '1.5x ⚡' },
+                { val: 1.75, label: '1.75x' },
               ].map((item) => (
                 <button
                   key={item.val}

@@ -434,12 +434,13 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
                   <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-1">
                     TỐC ĐỘ ĐỌC:
                   </label>
-                  <div className="grid grid-cols-4 gap-1">
+                  <div className="grid grid-cols-5 gap-1">
                     {[
                       { val: 1.0, label: '1.0x' },
-                      { val: 1.15, label: '1.15x' },
-                      { val: 1.25, label: '1.25x ⭐' },
+                      { val: 1.25, label: '1.25x' },
                       { val: 1.35, label: '1.35x' },
+                      { val: 1.5, label: '1.5x ⚡' },
+                      { val: 1.75, label: '1.75x' },
                     ].map((item) => (
                       <button
                         key={item.val}
