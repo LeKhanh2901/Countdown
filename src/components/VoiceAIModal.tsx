@@ -20,6 +20,9 @@ import confetti from 'canvas-confetti';
 import { Goal, MasterCategoryItem, WeightLog, WeightGoalProfile } from '../types';
 import { soundManager } from '../utils/soundEffects';
 import { voiceSynthesizer } from '../utils/speechSynthesis';
+import { createClient } from '@/utils/supabase/client';
+
+const supabase = createClient();
 
 export interface VoiceAIModalProps {
   isOpen: boolean;
@@ -407,6 +410,15 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
     setTranscript('');
     setInterimTranscript('');
 
+    // Sync user message to Supabase ai_messages
+    try {
+      supabase.from('ai_messages').insert({
+        id: userTurn.id,
+        role: 'user',
+        content: cleanQuery,
+      }).then();
+    } catch {}
+
     setVoiceState('thinking');
     setSystemStatus('VOICE AI ĐANG XỬ LÝ & THỰC THI...');
 
@@ -548,6 +560,18 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
         timestamp: Date.now(),
       };
       setDialogueHistory((prev) => [...prev, aiTurn]);
+
+      // Sync AI response to Supabase ai_messages
+      try {
+        supabase.from('ai_messages').insert({
+          id: aiTurn.id,
+          role: 'assistant',
+          content: aiText,
+          executed_actions: executedActionsList.length > 0
+            ? executedActionsList.map((desc) => ({ type: 'voice_action', description: desc, icon: '🎙️' }))
+            : null,
+        }).then();
+      } catch {}
 
       // Speak back the response
       setVoiceState('speaking');
