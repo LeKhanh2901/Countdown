@@ -1,13 +1,6 @@
-'use client';
-
 import React, { useMemo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { getMonthDays, CalendarDay } from '@/utils/dateUtils';
-
-const MONTH_NAMES = [
-  'Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6',
-  'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12',
-];
+import { getMonthDays, CalendarDay } from '../utils/dateUtils';
 
 interface CalendarYearViewProps {
   currentYear: number;
@@ -17,6 +10,21 @@ interface CalendarYearViewProps {
   activityDots: Record<string, boolean>;
 }
 
+const MONTH_NAMES = [
+  'Tháng 1',
+  'Tháng 2',
+  'Tháng 3',
+  'Tháng 4',
+  'Tháng 5',
+  'Tháng 6',
+  'Tháng 7',
+  'Tháng 8',
+  'Tháng 9',
+  'Tháng 10',
+  'Tháng 11',
+  'Tháng 12',
+];
+
 export const CalendarYearView: React.FC<CalendarYearViewProps> = React.memo(({
   currentYear,
   currentMonth,
@@ -24,11 +32,13 @@ export const CalendarYearView: React.FC<CalendarYearViewProps> = React.memo(({
   onChangeYear,
   activityDots,
 }) => {
-  // Memoize all 12 months' days - only recompute when year changes
-  const allMonthsDays = useMemo(() => {
-    return MONTH_NAMES.map((_, mIdx) =>
-      getMonthDays(currentYear, mIdx).filter((d) => d.isCurrentMonth)
-    );
+  // Precompute 12 months matrices only when currentYear changes
+  const monthsData = useMemo(() => {
+    return MONTH_NAMES.map((name, idx) => ({
+      name,
+      index: idx,
+      miniDays: getMonthDays(currentYear, idx).slice(0, 28),
+    }));
   }, [currentYear]);
 
   return (
@@ -58,13 +68,12 @@ export const CalendarYearView: React.FC<CalendarYearViewProps> = React.memo(({
 
       {/* 12 Months Grid (3 columns x 4 rows) */}
       <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
-        {MONTH_NAMES.map((mName, mIdx) => {
+        {monthsData.map(({ name, index: mIdx, miniDays }) => {
           const isCurrent = mIdx === currentMonth;
-          const miniDays = allMonthsDays[mIdx];
 
           return (
             <div
-              key={mName}
+              key={name}
               onClick={() => onSelectMonth(mIdx)}
               className={`p-2 rounded-xl transition-all cursor-pointer border ${
                 isCurrent
@@ -75,23 +84,27 @@ export const CalendarYearView: React.FC<CalendarYearViewProps> = React.memo(({
               <div className={`text-xs font-bold text-center mb-1.5 ${
                 isCurrent ? 'text-indigo-600 dark:text-indigo-400 font-extrabold' : 'text-gray-700 dark:text-gray-300'
               }`}>
-                {mName}
+                {name}
               </div>
 
               {/* Mini dots matrix */}
               <div className="grid grid-cols-7 gap-0.5 justify-items-center">
                 {miniDays.map((d: CalendarDay, dIdx: number) => {
                   const hasActivity = activityDots[d.dateString];
+                  let dotStyle = 'bg-gray-300 dark:bg-gray-600';
+                  if (d.isToday) {
+                    dotStyle = 'bg-indigo-600 dark:bg-indigo-400 ring-1 ring-indigo-400 scale-125';
+                  } else if (hasActivity) {
+                    dotStyle = 'bg-blue-500 dark:bg-blue-400';
+                  } else if (!d.isCurrentMonth) {
+                    dotStyle = 'bg-transparent';
+                  }
+
                   return (
                     <span
                       key={`${d.dateString}-${dIdx}`}
-                      className={`w-1 h-1 rounded-full ${
-                        hasActivity
-                          ? 'bg-indigo-600 dark:bg-indigo-400'
-                          : d.isCurrentMonth
-                          ? 'bg-gray-300 dark:bg-gray-600'
-                          : 'bg-transparent'
-                      }`}
+                      className={`w-1 h-1 rounded-full ${dotStyle}`}
+                      title={d.isToday ? 'Hôm nay' : undefined}
                     />
                   );
                 })}
@@ -103,4 +116,5 @@ export const CalendarYearView: React.FC<CalendarYearViewProps> = React.memo(({
     </div>
   );
 });
+
 CalendarYearView.displayName = 'CalendarYearView';

@@ -53,15 +53,15 @@ export async function subscribeToPush(): Promise<PushSubscription | null> {
   try {
     const registration = await navigator.serviceWorker.ready;
 
-    // Check existing subscription
+    // Check existing subscription and renew to ensure it matches current VAPID key
     let subscription = await registration.pushManager.getSubscription();
     if (subscription) {
-      // Already subscribed, sync to server
-      await sendSubscriptionToServer(subscription);
-      return subscription;
+      try {
+        await subscription.unsubscribe();
+      } catch {}
     }
 
-    // Create new subscription
+    // Create new subscription with active VAPID key
     subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) as unknown as BufferSource,

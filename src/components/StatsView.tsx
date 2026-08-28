@@ -1,99 +1,195 @@
-'use client';
-
-import React, { useMemo } from 'react';
-import { Flame, CheckCircle2, TrendingUp, Award, Calendar } from 'lucide-react';
-import { TaskItem } from '@/types';
+import React, { useState } from 'react';
+import {
+  Scale,
+  BarChart3,
+  Layers,
+} from 'lucide-react';
+import {
+  TaskItem,
+  MasterCategoryItem,
+  WeightLog,
+  WeightGoalProfile,
+  DailyChecklistProgressPoint,
+} from '../types';
+import { WeightChartSection } from './charts/WeightChartSection';
+import { DailyProgressChart } from './charts/DailyProgressChart';
 
 interface StatsViewProps {
   tasks: TaskItem[];
+  masterCategories: MasterCategoryItem[];
   activityDots: Record<string, boolean>;
+  weightLogs: WeightLog[];
+  weightProfile: WeightGoalProfile;
+  dailyProgressData: DailyChecklistProgressPoint[];
+  onAddWeightLog: (newLog: Omit<WeightLog, 'id' | 'createdAt'>) => void;
+  onDeleteWeightLog: (id: string) => void;
+  onUpdateWeightProfile?: (profile: WeightGoalProfile) => void;
 }
 
-const STAT_CATEGORIES = [
-  { label: 'Sức khỏe & Thể chất (Gym, Nước)', percent: 75, color: 'bg-emerald-500' },
-  { label: 'Học tập & Trí tuệ (Đọc sách, Tiếng Anh)', percent: 90, color: 'bg-indigo-500' },
-  { label: 'Công việc & Tập trung (Deep Work)', percent: 60, color: 'bg-blue-500' },
-  { label: 'Nghỉ ngơi & Tinh thần (Ngủ sớm, Thiền)', percent: 85, color: 'bg-purple-500' },
-];
-
-export const StatsView = React.memo<StatsViewProps>(({ tasks, activityDots }) => {
-  const { completedTasks, totalTasks, rate, totalActiveDays } = useMemo(() => {
-    const total = tasks.length;
-    const completed = tasks.filter((t) => t.completed).length;
-    const r = total > 0 ? Math.round((completed / total) * 100) : 0;
-    const activeDays = Object.keys(activityDots).length;
-    return { completedTasks: completed, totalTasks: total, rate: r, totalActiveDays: activeDays };
-  }, [tasks, activityDots]);
+export const StatsView: React.FC<StatsViewProps> = React.memo(({
+  tasks,
+  masterCategories,
+  activityDots,
+  weightLogs,
+  weightProfile,
+  dailyProgressData,
+  onAddWeightLog,
+  onDeleteWeightLog,
+  onUpdateWeightProfile,
+}) => {
+  const [activeSubTab, setActiveSubTab] = useState<'all' | 'checklist' | 'weight' | 'categories'>('all');
 
   return (
-    <div id="stats-view" className="w-full space-y-4 animate-in fade-in duration-300">
-      {/* Top Stat Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl border border-indigo-50 dark:border-gray-700 shadow-xs flex flex-col">
-          <div className="flex items-center gap-2 text-amber-500 mb-2">
-            <Flame className="w-5 h-5" />
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Chuỗi ngày</span>
-          </div>
-          <span className="text-2xl font-black text-gray-900 dark:text-white">18 ngày</span>
-          <span className="text-[11px] text-gray-400 mt-0.5">Kỷ lục liên tục 🔥</span>
+    <div id="stats-view" className="w-full space-y-5 animate-in fade-in duration-300">
+      {/* Header Tabs Selector */}
+      <div className="flex items-center justify-between flex-wrap gap-2 pb-1 border-b border-gray-200 dark:border-gray-800">
+        <div>
+          <h2 className="text-lg sm:text-xl font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
+            <span>📈 Trung tâm Thống kê & Biểu đồ</span>
+          </h2>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+            Theo dõi trực quan tiến độ từng ngày, cân nặng thay đổi và 6 trang Master Hub.
+          </p>
         </div>
 
-        <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl border border-indigo-50 dark:border-gray-700 shadow-xs flex flex-col">
-          <div className="flex items-center gap-2 text-emerald-500 mb-2">
-            <CheckCircle2 className="w-5 h-5" />
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Tỉ lệ hôm nay</span>
-          </div>
-          <span className="text-2xl font-black text-gray-900 dark:text-white">{rate}%</span>
-          <span className="text-[11px] text-gray-400 mt-0.5">{completedTasks}/{totalTasks} công việc</span>
-        </div>
-
-        <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl border border-indigo-50 dark:border-gray-700 shadow-xs flex flex-col">
-          <div className="flex items-center gap-2 text-indigo-500 mb-2">
-            <Calendar className="w-5 h-5" />
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Đã theo dõi</span>
-          </div>
-          <span className="text-2xl font-black text-gray-900 dark:text-white">{totalActiveDays} ngày</span>
-          <span className="text-[11px] text-gray-400 mt-0.5">Trong năm 2026</span>
-        </div>
-
-        <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl border border-indigo-50 dark:border-gray-700 shadow-xs flex flex-col">
-          <div className="flex items-center gap-2 text-pink-500 mb-2">
-            <Award className="w-5 h-5" />
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Huy hiệu</span>
-          </div>
-          <span className="text-2xl font-black text-gray-900 dark:text-white">Bậc thầy 1%</span>
-          <span className="text-[11px] text-gray-400 mt-0.5">Cấp độ 4</span>
+        {/* View Switcher Pills */}
+        <div className="flex items-center bg-gray-100 dark:bg-gray-800 p-1 rounded-2xl text-xs font-bold overflow-x-auto">
+          <button
+            onClick={() => setActiveSubTab('all')}
+            className={`px-3 py-1.5 rounded-xl transition-all whitespace-nowrap ${
+              activeSubTab === 'all'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+            }`}
+          >
+            Tổng hợp
+          </button>
+          <button
+            onClick={() => setActiveSubTab('checklist')}
+            className={`px-3 py-1.5 rounded-xl transition-all flex items-center gap-1 whitespace-nowrap ${
+              activeSubTab === 'checklist'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+            }`}
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span>Tiến độ Checklist</span>
+          </button>
+          <button
+            onClick={() => setActiveSubTab('weight')}
+            className={`px-3 py-1.5 rounded-xl transition-all flex items-center gap-1 whitespace-nowrap ${
+              activeSubTab === 'weight'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+            }`}
+          >
+            <Scale className="w-3.5 h-3.5" />
+            <span>Biểu đồ Cân nặng</span>
+          </button>
+          <button
+            onClick={() => setActiveSubTab('categories')}
+            className={`px-3 py-1.5 rounded-xl transition-all flex items-center gap-1 whitespace-nowrap ${
+              activeSubTab === 'categories'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>6 Master Hub</span>
+          </button>
         </div>
       </div>
 
-      {/* Habits Progress Breakdown */}
-      <div className="bg-white dark:bg-gray-800 rounded-3xl p-5 border border-indigo-50 dark:border-gray-700 shadow-xs">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-            <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-              Phân bố thói quen theo danh mục
-            </h3>
-          </div>
-        </div>
-
-        <div className="space-y-3">
-          {STAT_CATEGORIES.map((cat) => (
-            <div key={cat.label} className="space-y-1">
-              <div className="flex justify-between text-xs font-medium text-gray-700 dark:text-gray-300">
-                <span>{cat.label}</span>
-                <span className="font-bold">{cat.percent}%</span>
-              </div>
-              <div className="w-full h-2 bg-slate-100 dark:bg-gray-700 rounded-full overflow-hidden">
-                <div
-                  className={`h-full ${cat.color} rounded-full transition-all duration-500`}
-                  style={{ width: `${cat.percent}%` }}
-                />
-              </div>
+      {/* SECTION 1: WEIGHT TRACKER CHART */}
+      {(activeSubTab === 'all' || activeSubTab === 'weight') && (
+        <div className="space-y-2">
+          {activeSubTab === 'all' && (
+            <div className="flex items-center gap-2 pt-2">
+              <Scale className="w-4 h-4 text-amber-500" />
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider">
+                1. Biểu đồ Thay đổi Cân nặng (Weight Tracker)
+              </h3>
             </div>
-          ))}
+          )}
+          <WeightChartSection
+            logs={weightLogs}
+            profile={weightProfile}
+            onAddLog={onAddWeightLog}
+            onDeleteLog={onDeleteWeightLog}
+            onUpdateProfile={onUpdateWeightProfile}
+          />
         </div>
-      </div>
+      )}
+
+      {/* SECTION 2: DAILY CHECKLIST COMPLETION PROGRESS CHART */}
+      {(activeSubTab === 'all' || activeSubTab === 'checklist') && (
+        <div className="space-y-2 pt-3">
+          {activeSubTab === 'all' && (
+            <div className="flex items-center gap-2 pt-2">
+              <BarChart3 className="w-4 h-4 text-indigo-500" />
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider">
+                2. Biểu đồ Tiến độ Checklist từng ngày (Daily Progress)
+              </h3>
+            </div>
+          )}
+          <DailyProgressChart
+            dailyProgressData={dailyProgressData}
+            tasks={tasks}
+            masterCategories={masterCategories}
+            activityDots={activityDots}
+          />
+        </div>
+      )}
+
+      {/* SECTION 3: CATEGORIES DETAIL VIEW (when tab === 'categories') */}
+      {activeSubTab === 'categories' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {masterCategories.map((cat) => {
+              const total = cat.subtasks.length;
+              const completed = cat.subtasks.filter((s) => s.completed).length;
+              const rate = total > 0 ? Math.round((completed / total) * 100) : 0;
+              return (
+                <div
+                  key={cat.id}
+                  className="p-5 rounded-3xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-xs space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-2xl">{cat.icon}</span>
+                      <div>
+                        <h4 className="text-sm font-bold text-gray-900 dark:text-white">
+                          {cat.title}
+                        </h4>
+                        <p className="text-[11px] text-gray-500 line-clamp-1">{cat.subtitle}</p>
+                      </div>
+                    </div>
+                    <span className="text-sm font-extrabold text-indigo-600 dark:text-indigo-400">
+                      {rate}%
+                    </span>
+                  </div>
+
+                  <div className="w-full h-2.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-indigo-600 rounded-full transition-all duration-500"
+                      style={{ width: `${rate}%` }}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs text-gray-500 pt-1">
+                    <span>
+                      Hoàn thành: <b className="text-gray-900 dark:text-white">{completed}</b>/{total} đầu việc
+                    </span>
+                    <span>
+                      Liên kết tài liệu: <b className="text-indigo-600">{cat.links.length}</b> links
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 });

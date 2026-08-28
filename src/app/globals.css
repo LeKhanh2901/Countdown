@@ -27,3 +27,182 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(156, 163, 175, 0.7);
 }
+
+/* TipTap Editor Styles */
+.ProseMirror {
+  outline: none;
+}
+
+.ProseMirror p.is-editor-empty:first-child::before {
+  color: #9ca3af;
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+.ProseMirror ul[data-type="taskList"] {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0;
+}
+
+.ProseMirror ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.ProseMirror ul[data-type="taskList"] li > label {
+  user-select: none;
+  margin-right: 0.25rem;
+  margin-top: 0.2rem;
+}
+
+.ProseMirror ul[data-type="taskList"] li > label input[type="checkbox"] {
+  cursor: pointer;
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: #6366f1;
+  border-radius: 0.35rem;
+}
+
+.ProseMirror ul[data-type="taskList"] li > div {
+  flex: 1 1 auto;
+}
+
+.ProseMirror blockquote {
+  border-left: 3px solid #6366f1;
+  padding-left: 1rem;
+  margin-left: 0;
+  margin-right: 0;
+  font-style: italic;
+  color: #4f46e5;
+  background: rgba(99, 102, 241, 0.05);
+  border-radius: 0 0.5rem 0.5rem 0;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.dark .ProseMirror blockquote {
+  color: #a5b4fc;
+  background: rgba(99, 102, 241, 0.1);
+  border-left-color: #818cf8;
+}
+
+.ProseMirror mark {
+  border-radius: 0.25rem;
+  padding: 0.1rem 0.3rem;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.ProseMirror pre {
+  background: #1f2937;
+  color: #f3f4f6;
+  font-family: 'JetBrains Mono', monospace, ui-monospace;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+}
+
+.ProseMirror code {
+  background-color: rgba(99, 102, 241, 0.1);
+  color: #6366f1;
+  padding: 0.15rem 0.35rem;
+  border-radius: 0.25rem;
+  font-size: 0.875em;
+}
+
+.dark .ProseMirror code {
+  background-color: rgba(99, 102, 241, 0.25);
+  color: #a5b4fc;
+}
+
+/* Voice AI Futuristic Reactor & Orbit Animations */
+@keyframes voice-spin-slow {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes voice-spin-reverse {
+  0% { transform: rotate(360deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes voice-sonar {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.8;
+  }
+  50% {
+    opacity: 0.4;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+@keyframes voice-pulse-glow {
+  0%, 100% {
+    filter: drop-shadow(0 0 12px rgba(2, 132, 199, 0.35));
+  }
+  50% {
+    filter: drop-shadow(0 0 20px rgba(2, 132, 199, 0.6));
+  }
+}
+
+.animate-voice-spin-slow {
+  animation: voice-spin-slow 24s linear infinite;
+}
+
+.animate-voice-spin-medium {
+  animation: voice-spin-slow 12s linear infinite;
+}
+
+.animate-voice-spin-fast {
+  animation: voice-spin-slow 6s linear infinite;
+}
+
+.animate-voice-spin-rev-slow {
+  animation: voice-spin-reverse 18s linear infinite;
+}
+
+.animate-voice-spin-rev-fast {
+  animation: voice-spin-reverse 8s linear infinite;
+}
+
+.animate-voice-sonar-1 {
+  animation: voice-sonar 3s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
+
+.animate-voice-sonar-2 {
+  animation: voice-sonar 3s cubic-bezier(0, 0.2, 0.8, 1) infinite 1s;
+}
+
+.animate-voice-sonar-3 {
+  animation: voice-sonar 3s cubic-bezier(0, 0.2, 0.8, 1) infinite 2s;
+}
+
+.animate-voice-glow {
+  animation: voice-pulse-glow 3s ease-in-out infinite;
+}
+
+@keyframes voice-orbit-tilt {
+  0% {
+    transform: rotate(0deg) scaleY(0.7);
+  }
+  100% {
+    transform: rotate(360deg) scaleY(0.7);
+  }
+}
+
+.animate-voice-orbit-tilt-1 {
+  animation: voice-orbit-tilt 14s linear infinite;
+}
+
+.animate-voice-orbit-tilt-2 {
+  animation: voice-orbit-tilt 20s linear infinite reverse;
+}
+

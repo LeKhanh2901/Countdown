@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 import { QueryProvider } from "@/components/QueryProvider";
 
@@ -45,7 +46,11 @@ export default function RootLayout({
     <html lang="vi" className={plusJakarta.variable}>
       <body className="min-h-screen bg-[#F7F8FD] dark:bg-gray-950 antialiased">
         <QueryProvider>{children}</QueryProvider>
-        <script dangerouslySetInnerHTML={{ __html: swScript }} />
+        <Script
+          id="register-sw"
+          strategy="afterInteractive"
+          dangerouslySetInnerHTML={{ __html: swScript }}
+        />
       </body>
     </html>
   );

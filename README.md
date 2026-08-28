@@ -1,71 +1,60 @@
-# Next.js App
+# MyCountdown · Mỗi ngày tốt hơn 1%
 
-A modern Next.js application bootstrapped with the latest best practices.
+Ứng dụng đếm ngược mục tiêu, theo dõi checklist công việc và xây dựng thói quen mỗi ngày. *"Mỗi ngày tốt hơn 1% — sau 1 năm bạn sẽ tốt hơn 37 lần."*
 
-## Tech Stack
+---
 
-- **Framework:** Next.js 16.3 (App Router)
-- **Runtime:** Node.js 24 LTS
-- **Language:** TypeScript
-- **Styling:** Tailwind CSS v4
-- **Bundler:** Turbopack (default)
-- **Linting:** ESLint 9
+## 🚀 Tech Stack
 
-## Prerequisites
+- **Framework:** Next.js 16.3.1 (App Router, Turbopack)
+- **Language:** TypeScript 5 (Strict Mode)
+- **Styling:** Tailwind CSS v4 (`@tailwindcss/postcss`)
+- **State Management & Caching:** TanStack React Query v5 (Optimistic Updates)
+- **Database & BaaS:** Supabase (`@supabase/supabase-js`, `@supabase/ssr`)
+- **Push Notification & PWA:** Web Push API (`web-push`, Service Worker `public/sw.js`, `manifest.json`)
+- **Audio & Animations:** Native Web Audio API Synthesizer (`soundEffects.ts`), `canvas-confetti`
+- **Icons:** `lucide-react`
 
-- Node.js >= 20 (see `.nvmrc` for exact version)
-- npm >= 10
+---
 
-## Getting Started
+## 📚 Tài liệu kiến trúc
 
+- 🗄️ **Kiến trúc Database chi tiết:** Xem tại [DATABASE.md](./DATABASE.md)
+- 🤖 **Quy chuẩn lập trình & Agent Rules:** Xem tại [AGENTS.md](./AGENTS.md)
+
+---
+
+## 🛠️ Cài đặt & Khởi chạy
+
+### 1. Cài đặt môi trường
 ```bash
-# Use the correct Node.js version
+# Sử dụng đúng phiên bản Node.js (Node 20+)
 nvm use
 
-# Install dependencies
-npm install
-
-# Start development server (with Turbopack)
-npm run dev
+# Cài đặt dependencies
+npm install # hoặc yarn install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to view the application.
-
-## Available Scripts
-
-| Script | Description |
-|--------|-------------|
-| `npm run dev` | Start development server with Turbopack |
-| `npm run build` | Build for production |
-| `npm run start` | Start production server |
-| `npm run lint` | Run ESLint |
-| `npm run type-check` | Run TypeScript type checking |
-
-## Project Structure
-
-```
-src/
-  app/          # App Router pages and layouts
-    layout.tsx  # Root layout
-    page.tsx    # Home page
-    globals.css # Global styles
-public/         # Static assets
+### 2. Cấu hình biến môi trường
+Sao chép `.env.example` thành `.env` và điền thông tin Supabase, VAPID Keys:
+```bash
+cp .env.example .env
 ```
 
-## Performance Features
+### 3. Khởi chạy Development Server
+```bash
+npm run dev # hoặc yarn dev
+```
+Mở trình duyệt tại [http://localhost:3000](http://localhost:3000).
 
-- **Turbopack** for fast development bundling
-- **App Router** with React Server Components
-- **Automatic image optimization** via `next/image`
-- **Font optimization** via `next/font` (Geist font)
-- **Streaming SSR** with Node.js native streams
-- **Partial Prerendering** support
-- **Automatic code splitting**
+---
 
-## Deployment
+## 📋 Các lệnh chính (Scripts)
 
-The application can be deployed to:
-
-- [Vercel](https://vercel.com) (recommended, one-click deploy)
-- Docker with `output: 'standalone'`
-- Any Node.js hosting platform
+| Lệnh | Chức năng |
+| :--- | :--- |
+| `npm run dev` | Chạy môi trường phát triển (Turbopack) |
+| `npm run build` | Build ứng dụng cho môi trường production |
+| `npm run start` | Chạy production server |
+| `npm run type-check` | Kiểm tra kiểu dữ liệu TypeScript |
+| `npm run lint` | Kiểm tra code quality với ESLint |

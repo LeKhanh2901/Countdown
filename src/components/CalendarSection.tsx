@@ -1,7 +1,5 @@
-'use client';
-
 import React from 'react';
-import { ViewMode } from '@/types';
+import { ViewMode } from '../types';
 import { CalendarMonthView } from './CalendarMonthView';
 import { CalendarYearView } from './CalendarYearView';
 
@@ -15,8 +13,8 @@ interface CalendarSectionProps {
   onChangeMonth: (offset: number) => void;
   onChangeYear: (offset: number) => void;
   onGoToday: () => void;
-  onSelectMonth: (monthIndex: number) => void;
   activityDots: Record<string, boolean>;
+  isMobileLayout?: boolean;
 }
 
 export const CalendarSection: React.FC<CalendarSectionProps> = React.memo(({
@@ -29,7 +27,6 @@ export const CalendarSection: React.FC<CalendarSectionProps> = React.memo(({
   onChangeMonth,
   onChangeYear,
   onGoToday,
-  onSelectMonth,
   activityDots,
 }) => {
   return (
@@ -63,10 +60,10 @@ export const CalendarSection: React.FC<CalendarSectionProps> = React.memo(({
         </div>
       </div>
 
-      {/* PC Layout: Month View on Left and Year View on Right */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      {/* On Desktop (>lg) & PC Layout: display side by side. On Mobile/Tablet (<lg), display only the selected view */}
+      <div className="hidden lg:grid lg:grid-cols-12 gap-5">
         {/* Main Month View */}
-        <div className={`${viewMode === 'year' ? 'lg:col-span-6' : 'lg:col-span-7'} bg-white dark:bg-gray-800/90 rounded-3xl p-5 sm:p-6 shadow-sm border border-indigo-50/80 dark:border-gray-700/60 transition-all`}>
+        <div className={`${viewMode === 'year' ? 'lg:col-span-6' : 'lg:col-span-7'} bg-white dark:bg-gray-800/90 rounded-3xl p-5 sm:p-6 shadow-xs border border-indigo-50/80 dark:border-gray-700/60 transition-all`}>
           <CalendarMonthView
             currentYear={currentYear}
             currentMonth={currentMonth}
@@ -79,17 +76,47 @@ export const CalendarSection: React.FC<CalendarSectionProps> = React.memo(({
         </div>
 
         {/* Year View Overview */}
-        <div className={`${viewMode === 'year' ? 'lg:col-span-6' : 'lg:col-span-5'} bg-white dark:bg-gray-800/90 rounded-3xl p-5 sm:p-6 shadow-sm border border-indigo-50/80 dark:border-gray-700/60 transition-all`}>
+        <div className={`${viewMode === 'year' ? 'lg:col-span-6' : 'lg:col-span-5'} bg-white dark:bg-gray-800/90 rounded-3xl p-5 sm:p-6 shadow-xs border border-indigo-50/80 dark:border-gray-700/60 transition-all`}>
           <CalendarYearView
             currentYear={currentYear}
             currentMonth={currentMonth}
-            onSelectMonth={onSelectMonth}
+            onSelectMonth={(m) => {
+              onChangeMonth(m - currentMonth);
+              onChangeViewMode('month');
+            }}
             onChangeYear={onChangeYear}
             activityDots={activityDots}
           />
         </div>
       </div>
+
+      {/* Mobile & Tablet (<lg) Single View Mode */}
+      <div className="block lg:hidden bg-white dark:bg-gray-800/90 rounded-3xl p-4 sm:p-5 shadow-xs border border-indigo-50/80 dark:border-gray-700/60 transition-all">
+        {viewMode === 'month' ? (
+          <CalendarMonthView
+            currentYear={currentYear}
+            currentMonth={currentMonth}
+            selectedDateStr={selectedDateStr}
+            onSelectDate={onSelectDate}
+            onChangeMonth={onChangeMonth}
+            onGoToday={onGoToday}
+            activityDots={activityDots}
+          />
+        ) : (
+          <CalendarYearView
+            currentYear={currentYear}
+            currentMonth={currentMonth}
+            onSelectMonth={(m) => {
+              onChangeMonth(m - currentMonth);
+              onChangeViewMode('month');
+            }}
+            onChangeYear={onChangeYear}
+            activityDots={activityDots}
+          />
+        )}
+      </div>
     </div>
   );
 });
+
 CalendarSection.displayName = 'CalendarSection';

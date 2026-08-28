@@ -1,15 +1,6 @@
-'use client';
-
 import React from 'react';
 import { Home, BarChart2, Plus, Target, Settings } from 'lucide-react';
-import { NavTab } from '@/types';
-
-const NAV_TABS: { id: NavTab; label: string; icon: React.ReactNode }[] = [
-  { id: 'home', label: 'Trang chủ', icon: <Home className="w-5 h-5" /> },
-  { id: 'stats', label: 'Thống kê', icon: <BarChart2 className="w-5 h-5" /> },
-  { id: 'goals', label: 'Mục tiêu', icon: <Target className="w-5 h-5" /> },
-  { id: 'settings', label: 'Cài đặt', icon: <Settings className="w-5 h-5" /> },
-];
+import { NavTab } from '../types';
 
 interface BottomNavProps {
   currentTab: NavTab;
@@ -17,11 +8,18 @@ interface BottomNavProps {
   onQuickAdd: () => void;
 }
 
-export const BottomNav = React.memo<BottomNavProps>(({
+export const BottomNav: React.FC<BottomNavProps> = React.memo(({
   currentTab,
   onChangeTab,
   onQuickAdd,
 }) => {
+  const tabs: { id: NavTab; label: string; icon: React.ReactNode }[] = [
+    { id: 'home', label: 'Trang chủ', icon: <Home className="w-5 h-5" /> },
+    { id: 'stats', label: 'Thống kê', icon: <BarChart2 className="w-5 h-5" /> },
+    { id: 'goals', label: 'Mục tiêu', icon: <Target className="w-5 h-5" /> },
+    { id: 'settings', label: 'Cài đặt', icon: <Settings className="w-5 h-5" /> },
+  ];
+
   return (
     <nav
       id="bottom-navigation-bar"
@@ -29,7 +27,7 @@ export const BottomNav = React.memo<BottomNavProps>(({
     >
       <div className="flex items-center justify-around relative">
         {/* First 2 tabs */}
-        {NAV_TABS.slice(0, 2).map((tab) => {
+        {tabs.slice(0, 2).map((tab) => {
           const isActive = currentTab === tab.id;
           return (
             <button
@@ -59,7 +57,7 @@ export const BottomNav = React.memo<BottomNavProps>(({
         </div>
 
         {/* Last 2 tabs */}
-        {NAV_TABS.slice(2, 4).map((tab) => {
+        {tabs.slice(2, 4).map((tab) => {
           const isActive = currentTab === tab.id;
           return (
             <button

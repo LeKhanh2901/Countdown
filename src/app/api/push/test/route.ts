@@ -46,6 +46,26 @@ export async function POST() {
   );
 
   const succeeded = results.filter((r) => r.status === 'fulfilled').length;
+  const failedEndpoints: string[] = [];
 
-  return NextResponse.json({ sent: succeeded, total: subs.length });
+  results.forEach((result, index) => {
+    if (result.status === 'rejected') {
+      const sub = subs[index];
+      const err = result.reason as { statusCode?: number };
+      if (err?.statusCode === 410 || err?.statusCode === 404 || err?.statusCode === 400 || err?.statusCode === 403) {
+        failedEndpoints.push(sub.endpoint);
+      }
+    }
+  });
+
+  if (failedEndpoints.length > 0) {
+    try {
+      await supabaseAdmin
+        .from('push_subscriptions')
+        .delete()
+        .in('endpoint', failedEndpoints);
+    } catch {}
+  }
+
+  return NextResponse.json({ sent: succeeded, total: subs.length, cleaned: failedEndpoints.length });
 }

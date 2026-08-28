@@ -1,9 +1,7 @@
-'use client';
-
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo } from 'react';
 import { X, Sparkles, Target, Check } from 'lucide-react';
-import { Goal } from '@/types';
-import { defaultQuotes } from '@/data/initialData';
+import { Goal } from '../types';
+import { defaultQuotes } from '../data/initialData';
 
 interface GoalModalProps {
   isOpen: boolean;
@@ -12,7 +10,7 @@ interface GoalModalProps {
   onSaveGoal: (updatedGoal: Goal) => void;
 }
 
-export const GoalModal: React.FC<GoalModalProps> = React.memo(({
+export const GoalModal: React.FC<GoalModalProps> = ({
   isOpen,
   onClose,
   goal,
@@ -24,27 +22,16 @@ export const GoalModal: React.FC<GoalModalProps> = React.memo(({
   );
   const [quote, setQuote] = useState(goal.quote || defaultQuotes[0]);
   const [icon, setIcon] = useState(goal.icon || '🎯');
-  const lastGoalIdRef = useRef<string>('');
-
-  // Sync local state when goal changes or modal reopens
-  useEffect(() => {
-    if (isOpen && goal.id !== lastGoalIdRef.current) {
-      lastGoalIdRef.current = goal.id;
-      setTitle(goal.title);
-      setTargetDate(goal.targetDate.includes('T') ? goal.targetDate.split('T')[0] : goal.targetDate);
-      setQuote(goal.quote || defaultQuotes[0]);
-      setIcon(goal.icon || '🎯');
-    }
-  }, [isOpen, goal]);
 
   const presets = useMemo(() => {
-    const hundredDays = new Date();
-    hundredDays.setDate(hundredDays.getDate() + 100);
-    const dateStr = hundredDays.toISOString().split('T')[0];
+    const target100Days = new Date();
+    target100Days.setDate(target100Days.getDate() + 100);
+    const date100DaysStr = target100Days.toISOString().split('T')[0];
+
     return [
       { label: 'Năm mới 2027', date: '2027-01-01', icon: '🎆' },
       { label: 'Tết Nguyên Đán 2027', date: '2027-02-06', icon: '🧧' },
-      { label: 'Mục tiêu 100 ngày', date: dateStr, icon: '🔥' },
+      { label: 'Mục tiêu 100 ngày', date: date100DaysStr, icon: '🔥' },
       { label: 'Cuối năm 2026', date: '2026-12-31', icon: '🎯' },
     ];
   }, []);
@@ -198,5 +185,4 @@ export const GoalModal: React.FC<GoalModalProps> = React.memo(({
       </div>
     </div>
   );
-});
-GoalModal.displayName = 'GoalModal';
+};

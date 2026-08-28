@@ -1,9 +1,7 @@
-'use client';
-
 import React, { useState } from 'react';
-import { X, Volume2, VolumeX, Moon, Sun, RotateCcw, Heart, Bell, BellRing, Send } from 'lucide-react';
-import { soundManager } from '@/utils/soundEffects';
-import { requestPushPermission, subscribeToPush } from '@/utils/pushNotification';
+import { X, Volume2, VolumeX, Moon, Sun, RotateCcw, Heart, Sparkles } from 'lucide-react';
+import { soundManager } from '../utils/soundEffects';
+import { voiceSynthesizer } from '../utils/speechSynthesis';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -15,7 +13,7 @@ interface SettingsModalProps {
   onResetData: () => void;
 }
 
-export const SettingsModal: React.FC<SettingsModalProps> = React.memo(({
+export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
   onClose,
   soundEnabled,
@@ -24,40 +22,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = React.memo(({
   onToggleDarkMode,
   onResetData,
 }) => {
-  const [pushStatus, setPushStatus] = useState<'unknown' | 'denied' | 'granted'>('unknown');
-  const [pushSubscribed, setPushSubscribed] = useState(false);
-  const [testing, setTesting] = useState(false);
-  const [testResult, setTestResult] = useState('');
-
   if (!isOpen) return null;
-
-  const handleEnablePush = async () => {
-    const granted = await requestPushPermission();
-    setPushStatus(granted ? 'granted' : 'denied');
-    if (granted) {
-      const sub = await subscribeToPush();
-      setPushSubscribed(!!sub);
-    }
-  };
-
-  const handleTestNotification = async () => {
-    setTesting(true);
-    setTestResult('');
-    try {
-      const res = await fetch('/api/push/test', {
-        method: 'POST',
-      });
-      const data = await res.json();
-      if (data.sent > 0) {
-        setTestResult(`Đã gửi ${data.sent} thông báo! Kiểm tra điện thoại/máy.`);
-      } else {
-        setTestResult('Chưa có thiết bị nào đăng ký. Hãy bấm "Bật" trước.');
-      }
-    } catch {
-      setTestResult('Lỗi khi gửi thông báo.');
-    }
-    setTesting(false);
-  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200">
@@ -109,7 +74,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = React.memo(({
           {/* Sound Effects Option */}
           <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-gray-700/50 border border-slate-200/70 dark:border-gray-600">
             <div className="flex items-center gap-3">
-              {soundEnabled ? <Volume2 className="w-5 h-5 text-indigo-500" /> : <VolumeX className="w-5 h-5 text-gray-400" />}
+              <button
+                type="button"
+                onClick={() => soundManager.playCelebration()}
+                className="p-1 rounded-xl text-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition-all hover:scale-110 active:scale-95 shrink-0"
+                title="Bấm vào loa để nghe thử âm thanh"
+              >
+                {soundEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5 text-gray-400" />}
+              </button>
               <div>
                 <div className="text-xs font-bold text-gray-900 dark:text-white">Âm thanh tương tác</div>
                 <div className="text-[11px] text-gray-500 dark:text-gray-400">Âm thanh vui tai khi hoàn thành việc</div>
@@ -120,13 +92,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = React.memo(({
                 onToggleSound();
                 soundManager.setSoundEnabled(!soundEnabled);
               }}
-              className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors ${
+              className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors shrink-0 ${
                 soundEnabled ? 'bg-indigo-600 justify-end' : 'bg-slate-300 dark:bg-gray-600 justify-start'
               }`}
+              title={soundEnabled ? 'Bật âm thanh' : 'Tắt âm thanh'}
             >
               <span className="bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform" />
             </button>
           </div>
+
+          {/* AI Voice Output Option */}
+          <AIVoiceOutputSetting />
+
+          {/* Web Push Notification Option */}
+          <PushNotificationSetting />
 
           {/* Reset sample data */}
           <div className="p-3 rounded-2xl bg-slate-50 dark:bg-gray-700/50 border border-slate-200/70 dark:border-gray-600 flex items-center justify-between">
@@ -151,76 +130,168 @@ export const SettingsModal: React.FC<SettingsModalProps> = React.memo(({
           </div>
         </div>
 
-        {/* Push Notifications Section */}
-        <div className="mt-5 pt-4 border-t border-slate-100 dark:border-gray-700/60">
-          <h3 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-3 flex items-center gap-1.5">
-            <BellRing className="w-3.5 h-3.5" />
-            Thông báo đẩy (Push Notifications)
-          </h3>
-
-          {/* Enable Push Button */}
-          {pushStatus !== 'granted' && (
-            <button
-              onClick={handleEnablePush}
-              className="w-full flex items-center justify-between p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-800/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-colors mb-2"
-            >
-              <div className="flex items-center gap-2.5">
-                <Bell className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                <div className="text-left">
-                  <div className="text-xs font-bold text-gray-900 dark:text-white">Bật thông báo đẩy</div>
-                  <div className="text-[10px] text-gray-500 dark:text-gray-400">Nhận nhắc nhở trên điện thoại & máy tính</div>
-                </div>
-              </div>
-              <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 px-2 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-900/60">
-                Bật
-              </span>
-            </button>
-          )}
-
-          {/* Push Status */}
-          {pushStatus === 'granted' && (
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-800/30 mb-2">
-              <BellRing className="w-4 h-4 text-emerald-500 shrink-0" />
-              <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                {pushSubscribed ? 'Đã đăng ký nhận thông báo đẩy' : 'Đang đăng ký...'}
-              </span>
-            </div>
-          )}
-
-          {pushStatus === 'denied' && (
-            <div className="text-[11px] text-red-500 p-2.5 rounded-xl bg-red-50 dark:bg-red-950/30 mb-2">
-              Bạn đã chặn thông báo. Vào cài đặt trình duyệt để cho phép lại.
-            </div>
-          )}
-
-          {/* Test Notification Button */}
-          <button
-            onClick={handleTestNotification}
-            disabled={testing || pushStatus !== 'granted'}
-            className="w-full flex items-center justify-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-gray-700/40 border border-slate-200 dark:border-gray-600 hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            <Send className="w-3.5 h-3.5 text-indigo-500" />
-            <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-              {testing ? 'Đang gửi...' : 'Gửi thông báo test'}
-            </span>
-          </button>
-
-          {/* Test Result */}
-          {testResult && (
-            <p className="text-[11px] text-center mt-2 text-gray-600 dark:text-gray-400">
-              {testResult}
-            </p>
-          )}
-        </div>
-
         {/* Footer info */}
         <div className="mt-6 pt-4 border-t border-slate-100 dark:border-gray-700/60 text-center">
           <p className="text-[11px] text-gray-400 flex items-center justify-center gap-1">
-            MyCountdown v1.0 • Xây dựng với <Heart className="w-3 h-3 text-red-500 fill-red-500" /> & Next.js
+            MyCountdown v1.0 • Xây dựng với <Heart className="w-3 h-3 text-red-500 fill-red-500" /> & TypeScript
           </p>
         </div>
       </div>
     </div>
   );
-});
-SettingsModal.displayName = 'SettingsModal';
+};
+
+const AIVoiceOutputSetting: React.FC = () => {
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => voiceSynthesizer.getVoiceEnabled());
+
+  const handleToggle = () => {
+    const next = !voiceEnabled;
+    setVoiceEnabled(next);
+    voiceSynthesizer.setVoiceEnabled(next);
+    if (next) {
+      voiceSynthesizer.speak('Giọng nói AI Assistant đã sẵn sàng đồng hành cùng bạn!');
+    }
+  };
+
+  return (
+    <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-gray-700/50 border border-slate-200/70 dark:border-gray-600">
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => voiceSynthesizer.speak('Xin chào! Tôi là AI Assistant đồng hành cùng bạn mỗi ngày.')}
+          className="p-1 rounded-xl text-violet-500 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/50 transition-all hover:scale-110 active:scale-95 shrink-0"
+          title="Bấm để nghe thử giọng nói AI"
+        >
+          <Sparkles className="w-5 h-5" />
+        </button>
+        <div>
+          <div className="text-xs font-bold text-gray-900 dark:text-white">Giọng nói phản hồi của AI</div>
+          <div className="text-[11px] text-gray-500 dark:text-gray-400">AI tự động cất giọng tiếng Việt khi trả lời</div>
+        </div>
+      </div>
+      <button
+        onClick={handleToggle}
+        className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors shrink-0 ${
+          voiceEnabled ? 'bg-indigo-600 justify-end' : 'bg-slate-300 dark:bg-gray-600 justify-start'
+        }`}
+        title={voiceEnabled ? 'Tắt giọng nói AI' : 'Bật giọng nói AI'}
+      >
+        <span className="bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform" />
+      </button>
+    </div>
+  );
+};
+
+const PushNotificationSetting: React.FC = () => {
+  const [isSubscribed, setIsSubscribed] = React.useState<boolean>(false);
+  const [loading, setLoading] = React.useState<boolean>(false);
+  const [testSending, setTestSending] = React.useState<boolean>(false);
+  const [statusMsg, setStatusMsg] = React.useState<string>('');
+
+  React.useEffect(() => {
+    async function checkSub() {
+      if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+        try {
+          const reg = await navigator.serviceWorker.ready;
+          const sub = await reg.pushManager.getSubscription();
+          setIsSubscribed(!!sub);
+        } catch {}
+      }
+    }
+    checkSub();
+  }, []);
+
+  const handleTogglePush = async () => {
+    setLoading(true);
+    setStatusMsg('');
+    try {
+      if (isSubscribed) {
+        const { unsubscribeFromPush } = await import('../utils/pushNotification');
+        await unsubscribeFromPush();
+        setIsSubscribed(false);
+        setStatusMsg('Đã tắt thông báo đẩy.');
+      } else {
+        const { subscribeToPush } = await import('../utils/pushNotification');
+        const sub = await subscribeToPush();
+        if (sub) {
+          setIsSubscribed(true);
+          setStatusMsg('Đã bật thông báo đẩy thành công! 🔔');
+        } else {
+          setStatusMsg('Không thể kích hoạt. Vui lòng cấp quyền thông báo trên trình duyệt.');
+        }
+      }
+    } catch {
+      setStatusMsg('Có lỗi xảy ra khi bật/tắt thông báo.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSendTestPush = async () => {
+    setTestSending(true);
+    setStatusMsg('');
+    try {
+      const res = await fetch('/api/push/test', { method: 'POST' });
+      const data = await res.json();
+      if (data.sent > 0) {
+        setStatusMsg('✅ Đã bắn thông báo thử nghiệm thành công!');
+      } else {
+        setStatusMsg(data.message || 'Chưa gửi được. Hãy bật thông báo trước.');
+      }
+    } catch {
+      setStatusMsg('Không thể kết nối máy chủ gửi thông báo.');
+    } finally {
+      setTestSending(false);
+    }
+  };
+
+  return (
+    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-gray-700/50 border border-slate-200/70 dark:border-gray-600 space-y-2.5">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center font-bold text-sm">
+            🔔
+          </div>
+          <div>
+            <div className="text-xs font-bold text-gray-900 dark:text-white">Thông báo đẩy (Web Push)</div>
+            <div className="text-[11px] text-gray-500 dark:text-gray-400">
+              Nhắc nhở lúc 5:00 sáng & 20:00 tối hàng ngày
+            </div>
+          </div>
+        </div>
+
+        <button
+          onClick={handleTogglePush}
+          disabled={loading}
+          className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors ${
+            isSubscribed ? 'bg-indigo-600 justify-end' : 'bg-slate-300 dark:bg-gray-600 justify-start'
+          } ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
+        >
+          <span className="bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform" />
+        </button>
+      </div>
+
+      <div className="flex items-center justify-between pt-1 border-t border-slate-200/50 dark:border-gray-600/50">
+        <span className="text-[10px] text-gray-500 dark:text-gray-400">
+          {isSubscribed ? 'Đang nhận thông báo định kì' : 'Chưa kích hoạt trên trình duyệt này'}
+        </span>
+
+        {isSubscribed && (
+          <button
+            onClick={handleSendTestPush}
+            disabled={testSending}
+            className="px-2.5 py-1 text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 rounded-lg border border-indigo-200 dark:border-indigo-800 transition-colors"
+          >
+            {testSending ? 'Đang bắn...' : 'Bắn thông báo thử'}
+          </button>
+        )}
+      </div>
+
+      {statusMsg && (
+        <div className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40 p-2 rounded-xl border border-indigo-100 dark:border-indigo-800/60">
+          {statusMsg}
+        </div>
+      )}
+    </div>
+  );
+};

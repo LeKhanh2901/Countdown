@@ -1,9 +1,7 @@
-'use client';
-
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Plus, Calendar } from 'lucide-react';
-import { Goal } from '@/types';
-import { calculateCountdown } from '@/utils/dateUtils';
+import { Goal } from '../types';
+import { calculateCountdown } from '../utils/dateUtils';
 
 interface GoalsViewProps {
   currentGoal: Goal;
@@ -11,41 +9,35 @@ interface GoalsViewProps {
   onOpenNewGoalModal: () => void;
 }
 
-const SAMPLE_GOALS: Goal[] = [
-  {
-    id: 'goal_new_year_2027',
-    title: 'Tết Dương Lịch 2027 🎆',
-    targetDate: '2027-01-01T00:00:00',
-    icon: '🎆',
-    category: 'Sự kiện',
-  },
-  {
-    id: 'goal_tet_ta_2027',
-    title: 'Tết Nguyên Đán 2027 (Đinh Mùi) 🧧',
-    targetDate: '2027-02-06T00:00:00',
-    icon: '🧧',
-    category: 'Lễ hội',
-  },
-  {
-    id: 'goal_ielts',
-    title: 'Kỳ thi IELTS 7.5 Target 🎓',
-    targetDate: '2026-11-15T08:00:00',
-    icon: '🎓',
-    category: 'Học tập',
-  },
-];
-
-export const GoalsView = React.memo<GoalsViewProps>(({
+export const GoalsView: React.FC<GoalsViewProps> = React.memo(({
   currentGoal,
   onSelectMainGoal,
   onOpenNewGoalModal,
 }) => {
-  const sampleGoals = useMemo(() => [currentGoal, ...SAMPLE_GOALS], [currentGoal]);
-
-  const goalsWithStats = useMemo(() => {
-    const now = new Date();
-    return sampleGoals.map((g) => ({ goal: g, stats: calculateCountdown(g.targetDate, now) }));
-  }, [sampleGoals]);
+  const sampleGoals: Goal[] = [
+    currentGoal,
+    {
+      id: 'goal_new_year_2027',
+      title: 'Tết Dương Lịch 2027 🎆',
+      targetDate: '2027-01-01T00:00:00',
+      icon: '🎆',
+      category: 'Sự kiện',
+    },
+    {
+      id: 'goal_tet_ta_2027',
+      title: 'Tết Nguyên Đán 2027 (Đinh Mùi) 🧧',
+      targetDate: '2027-02-06T00:00:00',
+      icon: '🧧',
+      category: 'Lễ hội',
+    },
+    {
+      id: 'goal_ielts',
+      title: 'Kỳ thi IELTS 7.5 Target 🎓',
+      targetDate: '2026-11-15T08:00:00',
+      icon: '🎓',
+      category: 'Học tập',
+    },
+  ];
 
   return (
     <div id="goals-view" className="w-full space-y-4 animate-in fade-in duration-300">
@@ -69,7 +61,8 @@ export const GoalsView = React.memo<GoalsViewProps>(({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        {goalsWithStats.map(({ goal: g, stats }) => {
+        {sampleGoals.map((g) => {
+          const stats = calculateCountdown(g.targetDate);
           const isSelected = g.id === currentGoal.id;
 
           return (

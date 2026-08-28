@@ -1,0 +1,519 @@
+'use client';
+
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  X,
+  Mic,
+  MicOff,
+  Send,
+  Sparkles,
+  RotateCcw,
+  Activity,
+  Radio,
+} from 'lucide-react';
+import { soundManager } from '../utils/soundEffects';
+import { voiceSynthesizer } from '../utils/speechSynthesis';
+
+interface VoiceAIModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onCommandSubmit: (transcript: string) => void;
+}
+
+interface ISpeechRecognitionEvent {
+  resultIndex: number;
+  results: {
+    length: number;
+    [index: number]: {
+      isFinal: boolean;
+      [index: number]: {
+        transcript: string;
+      };
+    };
+  };
+}
+
+interface ISpeechRecognitionErrorEvent {
+  error: string;
+}
+
+interface ISpeechRecognitionInstance {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onstart: (() => void) | null;
+  onresult: ((event: ISpeechRecognitionEvent) => void) | null;
+  onerror: ((event: ISpeechRecognitionErrorEvent) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionConstructor = new () => ISpeechRecognitionInstance;
+
+interface IWindow extends Window {
+  SpeechRecognition?: SpeechRecognitionConstructor;
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  AudioContext?: typeof AudioContext;
+  webkitAudioContext?: typeof AudioContext;
+}
+
+export const VoiceAIModal: React.FC<VoiceAIModalProps> = ({
+  isOpen,
+  onClose,
+  onCommandSubmit,
+}) => {
+  const [transcript, setTranscript] = useState<string>('');
+  const [interimTranscript, setInterimTranscript] = useState<string>('');
+  const [isListening, setIsListening] = useState<boolean>(false);
+  const [audioLevel, setAudioLevel] = useState<number>(0);
+  const [systemStatus, setSystemStatus] = useState<string>('Khởi tạo hệ thống...');
+
+  const recognitionRef = useRef<ISpeechRecognitionInstance | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const animationFrameRef = useRef<number | null>(null);
+  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const cleanupAudioAndSpeech = useCallback(() => {
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+    }
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.onend = null;
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+    }
+    if (micStreamRef.current) {
+      micStreamRef.current.getTracks().forEach((t) => t.stop());
+      micStreamRef.current = null;
+    }
+    if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+      try {
+        audioContextRef.current.close();
+      } catch {
+        // ignore
+      }
+      audioContextRef.current = null;
+    }
+    setIsListening(false);
+    setAudioLevel(0);
+  }, []);
+
+  const startAudioStream = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micStreamRef.current = stream;
+
+      const win = window as unknown as IWindow;
+      const AudioCtx = win.AudioContext || win.webkitAudioContext || AudioContext;
+      const audioCtx = new AudioCtx();
+      audioContextRef.current = audioCtx;
+
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 64;
+      analyserRef.current = analyser;
+
+      const source = audioCtx.createMediaStreamSource(stream);
+      source.connect(analyser);
+
+      const bufferLength = analyser.frequencyBinCount;
+      const dataArray = new Uint8Array(bufferLength);
+
+      const updateLevel = () => {
+        if (!analyserRef.current) return;
+        analyserRef.current.getByteFrequencyData(dataArray);
+
+        let sum = 0;
+        for (let i = 0; i < bufferLength; i++) {
+          sum += dataArray[i];
+        }
+        const avg = sum / bufferLength;
+        const normalized = Math.min(1, avg / 120);
+        setAudioLevel(normalized);
+
+        animationFrameRef.current = requestAnimationFrame(updateLevel);
+      };
+
+      updateLevel();
+    } catch (err) {
+      console.warn('Microphone stream for audio visualizer not available:', err);
+      let angle = 0;
+      const simulateLevel = () => {
+        angle += 0.08;
+        const fakeLevel = Math.abs(Math.sin(angle) * 0.4) + 0.1;
+        setAudioLevel(fakeLevel);
+        animationFrameRef.current = requestAnimationFrame(simulateLevel);
+      };
+      simulateLevel();
+    }
+  }, []);
+
+  const startSpeechRecognition = useCallback((SpeechRecognitionClass: SpeechRecognitionConstructor) => {
+    try {
+      const recognition = new SpeechRecognitionClass();
+      recognition.lang = 'vi-VN';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        setIsListening(true);
+        setSystemStatus('VOICE AI ONLINE • ĐANG LẮNG NGHE...');
+      };
+
+      recognition.onresult = (event: ISpeechRecognitionEvent) => {
+        let finalStr = '';
+        let interimStr = '';
+
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalStr += event.results[i][0].transcript;
+          } else {
+            interimStr += event.results[i][0].transcript;
+          }
+        }
+
+        if (finalStr) {
+          setTranscript((prev) => {
+            const combined = prev ? `${prev} ${finalStr.trim()}` : finalStr.trim();
+            return combined;
+          });
+        }
+        setInterimTranscript(interimStr);
+
+        if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+      };
+
+      recognition.onerror = (event: ISpeechRecognitionErrorEvent) => {
+        console.warn('Speech recognition error:', event.error);
+        if (event.error === 'not-allowed') {
+          setSystemStatus('Chưa được cấp quyền truy cập Micro.');
+          setIsListening(false);
+        } else if (event.error !== 'no-speech') {
+          setSystemStatus(`Lỗi nhận diện: ${event.error}`);
+        }
+      };
+
+      recognition.onend = () => {
+        if (isOpen && isListening) {
+          try {
+            recognition.start();
+          } catch {
+            setIsListening(false);
+          }
+        } else {
+          setIsListening(false);
+        }
+      };
+
+      recognition.start();
+      recognitionRef.current = recognition;
+    } catch (e) {
+      console.error('Failed to start SpeechRecognition:', e);
+      setSystemStatus('Không thể khởi chạy nhận diện giọng nói.');
+    }
+  }, [isOpen, isListening]);
+
+  // Initialize Speech Recognition and Audio Visualizer on Open
+  useEffect(() => {
+    if (!isOpen) return;
+
+    voiceSynthesizer.stop();
+    soundManager.playVoiceActivate();
+
+    if (typeof window === 'undefined') return;
+
+    const win = window as unknown as IWindow;
+    const SpeechRecognition = win.SpeechRecognition || win.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      setTimeout(() => setSystemStatus('Trình duyệt không hỗ trợ Web Speech API.'), 0);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      startAudioStream();
+      startSpeechRecognition(SpeechRecognition);
+    }, 0);
+
+    return () => {
+      clearTimeout(timer);
+      cleanupAudioAndSpeech();
+    };
+  }, [isOpen, cleanupAudioAndSpeech, startAudioStream, startSpeechRecognition]);
+
+  const handleToggleMic = () => {
+    soundManager.playClick();
+    if (isListening) {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+      setIsListening(false);
+      setSystemStatus('ĐÃ TẠM DỪNG THU ÂM');
+    } else {
+      const win = window as unknown as IWindow;
+      const SpeechRecognition = win.SpeechRecognition || win.webkitSpeechRecognition;
+      if (SpeechRecognition) {
+        startSpeechRecognition(SpeechRecognition);
+      }
+    }
+  };
+
+  const handleClear = () => {
+    soundManager.playClick();
+    setTranscript('');
+    setInterimTranscript('');
+    setSystemStatus('VOICE AI ONLINE • ĐANG LẮNG NGHE...');
+  };
+
+  const handleSubmit = (overrideText?: string) => {
+    const finalCommand = (overrideText || `${transcript} ${interimTranscript}`).trim();
+    if (!finalCommand) return;
+
+    soundManager.playVoiceExecute();
+    cleanupAudioAndSpeech();
+    onCommandSubmit(finalCommand);
+    onClose();
+  };
+
+  if (!isOpen) return null;
+
+  const fullText = `${transcript} ${interimTranscript}`.trim();
+  const pulseScale = 1 + audioLevel * 0.45;
+
+  return (
+    <div className="fixed inset-0 z-[300] flex items-center justify-center px-2.5 py-3 sm:p-6 bg-slate-950/80 backdrop-blur-md animate-fadeIn">
+      {/* Sci-Fi Voice Command HUD Panel */}
+      <div className="relative w-full max-w-full sm:max-w-2xl lg:max-w-3xl bg-white dark:bg-gray-900 rounded-2xl sm:rounded-3xl shadow-2xl border border-sky-200 dark:border-sky-900/50 flex flex-col overflow-hidden max-h-[94vh] animate-scaleUp">
+        {/* Header HUD Bar */}
+        <div className="px-3.5 sm:px-6 py-3 sm:py-4 border-b border-slate-100 dark:border-gray-800 flex items-center justify-between bg-gradient-to-r from-sky-500/10 via-indigo-500/5 to-transparent shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl bg-sky-500/20 flex items-center justify-center text-sky-600 dark:text-sky-400 shrink-0">
+              <Radio className="w-4 h-4 sm:w-5 sm:h-5 animate-pulse" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <h2 className="text-xs sm:text-base font-black text-slate-900 dark:text-white tracking-wide uppercase font-mono truncate">
+                  VOICE AI ASSISTANT
+                </h2>
+                <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-sky-100 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 shrink-0">
+                  LIVE
+                </span>
+              </div>
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
+                Lên lịch & điều khiển bằng giọng nói tiếng Việt
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={onClose}
+            className="p-1.5 sm:p-2 rounded-xl sm:rounded-2xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-gray-800 transition-colors shrink-0"
+            title="Đóng cửa sổ"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Center Reactor Hologram Sphere Visualizer */}
+        <div className="relative py-4 sm:py-8 flex flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-transparent via-sky-50/30 dark:via-sky-950/20 to-transparent shrink-0">
+          {/* Futuristic Concentric Rings */}
+          <div className="relative w-44 h-44 sm:w-64 sm:h-64 flex items-center justify-center">
+            {/* 1. Radar Sonar Expanding Ripple Waves */}
+            <div className="absolute inset-0 rounded-full border border-sky-400/30 animate-voice-sonar-1 pointer-events-none" />
+            <div className="absolute inset-0 rounded-full border border-sky-400/30 animate-voice-sonar-2 pointer-events-none" />
+            <div className="absolute inset-0 rounded-full border border-sky-400/30 animate-voice-sonar-3 pointer-events-none" />
+
+            {/* 2. Outermost Segmented HUD Compass Ring */}
+            <div className="absolute inset-0 rounded-full border border-dashed border-sky-400/40 animate-voice-spin-slow" />
+
+            {/* 3. Outer Rotating Dashed Ring */}
+            <div className="absolute inset-2.5 sm:inset-3 rounded-full border-2 border-dashed border-sky-500/50 animate-voice-spin-rev-slow" />
+
+            {/* 4. Planetary Orbiting Gyro Ellipses */}
+            <div className="absolute inset-5 sm:inset-6 rounded-full border border-sky-400/60 animate-voice-orbit-tilt-1 pointer-events-none">
+              <span className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 sm:w-2 h-1.5 sm:h-2 rounded-full bg-sky-500 shadow-sm" />
+            </div>
+            <div className="absolute inset-5 sm:inset-6 rounded-full border border-sky-500/50 animate-voice-orbit-tilt-2 pointer-events-none">
+              <span className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-1.5 sm:w-2 h-1.5 sm:h-2 rounded-full bg-indigo-500 shadow-sm" />
+            </div>
+
+            {/* 5. Middle Segmented Gear Ring */}
+            <div className="absolute inset-7 sm:inset-9 rounded-full border-2 border-sky-400/60 border-t-transparent border-b-transparent animate-voice-spin-medium" />
+
+            {/* 6. Sound-Reactive Expanding Energy Wave Ring */}
+            <div
+              className="absolute inset-9 sm:inset-12 rounded-full border-2 border-sky-400/80 transition-transform duration-75 ease-out pointer-events-none"
+              style={{
+                transform: `scale(${pulseScale})`,
+              }}
+            />
+
+            {/* 7. Inner High-Speed Laser Ring */}
+            <div className="absolute inset-11 sm:inset-14 rounded-full border border-sky-400/50 border-r-transparent border-l-transparent animate-voice-spin-fast pointer-events-none" />
+
+            {/* 8. Core Interactive Sphere */}
+            <div
+              className={`relative w-20 h-20 sm:w-28 sm:h-28 rounded-full flex items-center justify-center text-white shadow-xl transition-all duration-150 cursor-pointer ${
+                isListening
+                  ? 'bg-gradient-to-tr from-sky-600 via-indigo-600 to-sky-500 hover:from-sky-500 hover:to-indigo-500'
+                  : 'bg-gradient-to-tr from-gray-500 to-slate-600'
+              }`}
+              onClick={handleToggleMic}
+              style={{
+                transform: `scale(${1 + audioLevel * 0.25})`,
+              }}
+              title={isListening ? 'Nhấn để tạm dừng' : 'Nhấn để tiếp tục nghe'}
+            >
+              {/* Inner Reactor Grid Pattern */}
+              <div className="absolute inset-1.5 sm:inset-2 rounded-full border border-white/30 bg-sky-500/30 flex items-center justify-center backdrop-blur-xs">
+                {isListening ? (
+                  <Activity className="w-6 h-6 sm:w-10 sm:h-10 text-white animate-pulse" />
+                ) : (
+                  <MicOff className="w-6 h-6 sm:w-9 sm:h-9 text-white/90" />
+                )}
+              </div>
+
+              {/* Orbiting Photon on Core */}
+              <div className="absolute inset-0 rounded-full animate-voice-spin-fast">
+                <span className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2 sm:w-2.5 h-2 sm:h-2.5 rounded-full bg-white shadow-md" />
+              </div>
+            </div>
+          </div>
+
+          {/* Equalizer Frequency Spectrum Bars */}
+          <div className="flex items-center justify-center gap-1 sm:gap-1.5 h-6 sm:h-8 mt-3 sm:mt-5 px-3 sm:px-4 py-1 rounded-2xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700">
+            {Array.from({ length: 18 }).map((_, idx) => {
+              const distance = Math.abs(idx - 8.5);
+              const heightMultiplier = Math.max(0.2, 1 - distance * 0.09);
+              const barHeight = Math.max(
+                4,
+                Math.round(24 * (audioLevel * 1.6 + 0.15) * heightMultiplier)
+              );
+              return (
+                <span
+                  key={idx}
+                  className="w-1 sm:w-1.5 rounded-full bg-sky-500 dark:bg-sky-400 transition-all duration-75"
+                  style={{ height: `${Math.min(24, barHeight)}px` }}
+                />
+              );
+            })}
+          </div>
+
+          {/* System Status Readout Badge */}
+          <div className="mt-2 sm:mt-3 flex items-center gap-1.5 sm:gap-2 font-mono text-[10px] sm:text-xs uppercase tracking-wider text-slate-700 dark:text-slate-300 font-bold bg-slate-100 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 px-3 py-0.5 sm:px-3.5 sm:py-1 rounded-full max-w-[90%] truncate">
+            <span className={`w-2 h-2 rounded-full shrink-0 ${isListening ? 'bg-emerald-500 animate-ping' : 'bg-amber-500'}`} />
+            <span className="truncate">{systemStatus}</span>
+          </div>
+        </div>
+
+        {/* Live Transcript Display Box */}
+        <div className="px-3.5 sm:px-6 pb-2 sm:pb-3 flex-1 overflow-y-auto min-h-0">
+          <div className="w-full min-h-[72px] sm:min-h-[100px] max-h-[110px] sm:max-h-[150px] overflow-y-auto rounded-xl sm:rounded-2xl bg-slate-50 dark:bg-gray-800/70 border border-slate-200 dark:border-gray-700 p-3 sm:p-4 font-mono text-xs sm:text-sm leading-relaxed custom-scrollbar">
+            {fullText ? (
+              <p className="text-slate-800 dark:text-gray-100 font-medium whitespace-pre-wrap break-words">
+                {transcript}
+                {interimTranscript && (
+                  <span className="text-sky-600 dark:text-sky-400 italic"> {interimTranscript}</span>
+                )}
+                <span className="inline-block w-1.5 sm:w-2 h-3.5 sm:h-4 bg-sky-500 ml-1.5 animate-pulse" />
+              </p>
+            ) : (
+              <div className="h-full flex flex-col items-center justify-center text-center py-1 sm:py-2 text-slate-500 dark:text-slate-400 text-[11px] sm:text-sm">
+                <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 mb-0.5 sm:mb-1 text-sky-500" />
+                <p className="font-semibold text-slate-700 dark:text-slate-200">Hãy nói yêu cầu của bạn bằng tiếng Việt...</p>
+                <p className="text-[10px] sm:text-xs text-slate-400 dark:text-slate-500 mt-0.5 truncate max-w-full">
+                  Ví dụ: &quot;Ghi cân nặng hôm nay 65.2kg&quot; hoặc &quot;Thêm việc chạy bộ 30p&quot;
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Quick Voice Command Samples */}
+        <div className="px-3.5 sm:px-6 py-1.5 sm:py-2 flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none shrink-0 bg-slate-50/50 dark:bg-gray-800/40">
+          <span className="text-[9px] sm:text-xs font-mono uppercase text-slate-500 dark:text-slate-400 font-bold tracking-wider whitespace-nowrap shrink-0">
+            MẪU LỆNH:
+          </span>
+          {[
+            'Ghi cân 65.5kg sáng nay',
+            'Thêm việc chạy bộ 30p lúc 06:30',
+            'Tạo checklist 5 bước skincare',
+            'Đổi mục tiêu sang 31/12/2026',
+          ].map((cmd, cIdx) => (
+            <button
+              key={cIdx}
+              onClick={() => handleSubmit(cmd)}
+              className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-white dark:bg-gray-800 hover:bg-slate-100 dark:hover:bg-gray-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-gray-700 text-[10px] sm:text-xs font-mono font-medium whitespace-nowrap transition-all flex items-center gap-1 shrink-0 active:scale-95 shadow-2xs"
+            >
+              <span className="text-sky-600 dark:text-sky-400 font-bold">⚡</span>
+              <span>{cmd}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Bottom Control Actions Bar */}
+        <div className="p-3 sm:px-6 bg-slate-50/90 dark:bg-gray-900/95 border-t border-slate-100 dark:border-gray-800 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              onClick={handleToggleMic}
+              className={`p-2 sm:px-3 sm:py-2 rounded-xl sm:rounded-2xl border transition-all flex items-center gap-1.5 text-[11px] sm:text-xs font-mono font-bold ${
+                isListening
+                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-100'
+                  : 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800 text-sky-600 dark:text-sky-400 hover:bg-sky-100'
+              }`}
+              title={isListening ? 'Tạm dừng nghe' : 'Tiếp tục nghe'}
+            >
+              {isListening ? <Mic className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-600 dark:text-rose-400" /> : <MicOff className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-600 dark:text-sky-400" />}
+              <span className="hidden sm:inline">{isListening ? 'TẠM DỪNG' : 'TIẾP TỤC'}</span>
+            </button>
+
+            <button
+              onClick={handleClear}
+              disabled={!fullText}
+              className="p-2 sm:px-3 sm:py-2 rounded-xl sm:rounded-2xl bg-white dark:bg-gray-800 hover:bg-slate-100 dark:hover:bg-gray-700 disabled:opacity-40 border border-slate-200 dark:border-gray-700 text-slate-700 dark:text-slate-200 text-[11px] sm:text-xs font-mono font-bold transition-all flex items-center gap-1.5"
+              title="Nói lại từ đầu"
+            >
+              <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span className="hidden sm:inline">NÓI LẠI</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              onClick={onClose}
+              className="px-3 py-2 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl bg-white dark:bg-gray-800 hover:bg-slate-100 dark:hover:bg-gray-700 border border-slate-200 dark:border-gray-700 text-slate-700 dark:text-slate-200 text-[11px] sm:text-xs font-mono font-bold transition-all"
+            >
+              HỦY
+            </button>
+
+            <button
+              onClick={() => handleSubmit()}
+              disabled={!fullText.trim()}
+              className="px-3.5 py-2 sm:px-5 sm:py-2 rounded-xl sm:rounded-2xl bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white font-mono font-bold text-[11px] sm:text-xs uppercase tracking-wider shadow-md shadow-sky-500/20 transition-all flex items-center gap-1.5 active:scale-95"
+            >
+              <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span>THỰC THI</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -1,10 +1,6 @@
-'use client';
-
 import React, { useMemo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { getMonthDays, CalendarDay } from '@/utils/dateUtils';
-
-const WEEK_DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+import { getMonthDays, CalendarDay } from '../utils/dateUtils';
 
 interface CalendarMonthViewProps {
   currentYear: number;
@@ -25,8 +21,8 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = React.memo(({
   onGoToday,
   activityDots,
 }) => {
-  // Memoize the days array - only recompute when year/month changes
   const days = useMemo(() => getMonthDays(currentYear, currentMonth), [currentYear, currentMonth]);
+  const weekDays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
   return (
     <div id="calendar-month-view" className="w-full select-none">
@@ -65,7 +61,7 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = React.memo(({
 
       {/* Days of week header */}
       <div className="grid grid-cols-7 gap-1 text-center mb-2">
-        {WEEK_DAYS.map((wd, index) => (
+        {weekDays.map((wd, index) => (
           <div
             key={wd}
             className={`text-xs font-bold py-1 ${
@@ -78,7 +74,7 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = React.memo(({
       </div>
 
       {/* Days Matrix */}
-      <div className="grid grid-cols-7 gap-y-2 gap-x-1 text-center">
+      <div className="grid grid-cols-7 gap-y-1.5 sm:gap-y-2 gap-x-0.5 sm:gap-x-1 text-center">
         {days.map((day: CalendarDay, index: number) => {
           const isSelected = day.dateString === selectedDateStr;
           const hasDot = activityDots[day.dateString];
@@ -90,24 +86,35 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = React.memo(({
             textStyle = 'text-red-500 dark:text-red-400 font-semibold';
           }
 
+          let circleStyle = `hover:bg-slate-100 dark:hover:bg-gray-800 ${textStyle}`;
+          if (isSelected) {
+            circleStyle = day.isToday
+              ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/40 ring-2 ring-indigo-400 dark:ring-indigo-300 ring-offset-2 ring-offset-white dark:ring-offset-gray-800 scale-105 font-bold'
+              : 'bg-indigo-600 text-white shadow-md shadow-indigo-500/30 scale-105 font-bold';
+          } else if (day.isToday) {
+            circleStyle = 'bg-indigo-50/90 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-black border-2 border-indigo-600 dark:border-indigo-400 shadow-xs hover:bg-indigo-100 dark:hover:bg-indigo-900/60 scale-102';
+          }
+
           return (
             <div
               key={`${day.dateString}-${index}`}
               onClick={() => onSelectDate(day.dateString)}
-              className="flex flex-col items-center justify-center cursor-pointer group py-1"
+              className="flex flex-col items-center justify-center cursor-pointer group py-0.5 relative"
+              title={day.isToday ? `Hôm nay (${day.dateString})` : day.dateString}
             >
               <div
-                className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-sm font-semibold transition-all duration-200 ${
-                  isSelected
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/30 scale-105'
-                    : `hover:bg-slate-100 dark:hover:bg-gray-800 ${textStyle}`
-                }`}
+                className={`relative w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-xs sm:text-sm transition-all duration-200 ${circleStyle}`}
               >
                 {day.dayNumber}
+
+                {/* Today tiny indicator dot on top right if not selected */}
+                {day.isToday && !isSelected && (
+                  <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-indigo-600 dark:bg-indigo-400 border border-white dark:border-gray-800" />
+                )}
               </div>
 
               {/* Habit / Completed task dot indicator */}
-              <div className="h-1.5 flex items-center justify-center mt-0.5">
+              <div className="h-1 flex items-center justify-center mt-0.5">
                 {hasDot ? (
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
@@ -122,7 +129,26 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = React.memo(({
           );
         })}
       </div>
+
+      {/* Calendar Legend / Info Footer */}
+      <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-gray-700/60 flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400 px-1">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full border-2 border-indigo-600 dark:border-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 inline-block" />
+            <span>Hôm nay</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-blue-500 dark:bg-blue-400 inline-block" />
+            <span>Đã làm việc</span>
+          </div>
+        </div>
+
+        <span className="text-[10px] text-gray-400 dark:text-gray-500 hidden sm:inline">
+          Nhấp ngày để xem & thêm việc
+        </span>
+      </div>
     </div>
   );
 });
+
 CalendarMonthView.displayName = 'CalendarMonthView';

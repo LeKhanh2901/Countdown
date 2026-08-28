@@ -132,3 +132,47 @@ export function getMonthDays(year: number, monthIndex: number): CalendarDay[] {
 export function formatNumberWithDots(num: number): string {
   return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
+
+export function getDateRangeList(startDateStr: string, endDateStr: string): string[] {
+  const result: string[] = [];
+  const start = new Date(startDateStr);
+  const end = new Date(endDateStr);
+
+  if (isNaN(start.getTime()) || isNaN(end.getTime())) return [];
+
+  const cur = new Date(start);
+  cur.setHours(0, 0, 0, 0);
+  const stop = new Date(end);
+  stop.setHours(0, 0, 0, 0);
+
+  if (cur.getTime() > stop.getTime()) {
+    return [formatDateToYYYYMMDD(cur)];
+  }
+
+  let count = 0;
+  while (cur.getTime() <= stop.getTime() && count < 366) {
+    result.push(formatDateToYYYYMMDD(cur));
+    cur.setDate(cur.getDate() + 1);
+    count++;
+  }
+
+  return result;
+}
+
+export function getNextNDaysList(days: number, fromDateStr?: string): string[] {
+  const result: string[] = [];
+  const base = fromDateStr ? new Date(fromDateStr) : new Date();
+  if (isNaN(base.getTime())) return [];
+
+  const cur = new Date(base);
+  cur.setHours(0, 0, 0, 0);
+
+  const total = Math.max(1, Math.min(days, 365));
+  for (let i = 0; i < total; i++) {
+    result.push(formatDateToYYYYMMDD(cur));
+    cur.setDate(cur.getDate() + 1);
+  }
+
+  return result;
+}
+
