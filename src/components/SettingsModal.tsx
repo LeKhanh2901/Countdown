@@ -143,9 +143,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
 const AIVoiceOutputSetting: React.FC = () => {
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => voiceSynthesizer.getVoiceEnabled());
-  const [selectedVoice, setSelectedVoice] = useState<string>(() => voiceSynthesizer.getSelectedVoiceURI() || '');
+  const [selectedVoiceId, setSelectedVoiceId] = useState<string>(() => voiceSynthesizer.getSelectedVoiceId());
   const [rate, setRate] = useState<number>(() => voiceSynthesizer.getRate());
-  const [availableVoices, setAvailableVoices] = useState<{ name: string; lang: string; voiceURI: string }[]>([]);
+  const [availableVoices, setAvailableVoices] = useState<{ id: string; name: string; type: string }[]>([]);
   const [showDetails, setShowDetails] = useState<boolean>(false);
 
   React.useEffect(() => {
@@ -168,9 +168,10 @@ const AIVoiceOutputSetting: React.FC = () => {
     }
   };
 
-  const handleVoiceChange = (uri: string) => {
-    setSelectedVoice(uri);
-    voiceSynthesizer.setSelectedVoiceURI(uri);
+  const handleVoiceChange = (id: string) => {
+    setSelectedVoiceId(id);
+    voiceSynthesizer.setSelectedVoiceId(id);
+    voiceSynthesizer.speak('Đã chuyển sang giọng này!');
   };
 
   const handleRateChange = (newRate: number) => {
@@ -229,25 +230,22 @@ const AIVoiceOutputSetting: React.FC = () => {
       {voiceEnabled && (showDetails || true) && (
         <div className="px-3.5 pb-3 pt-1 border-t border-slate-200/60 dark:border-gray-600/60 space-y-2.5 bg-slate-100/40 dark:bg-gray-800/30">
           {/* Voice Selector */}
-          {availableVoices.length > 1 && (
-            <div>
-              <label className="text-[10px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider block mb-1">
-                CHỌN GIỌNG ĐỌC ({availableVoices.length} giọng có sẵn):
-              </label>
-              <select
-                value={selectedVoice}
-                onChange={(e) => handleVoiceChange(e.target.value)}
-                className="w-full text-xs font-medium bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-600 rounded-xl px-2.5 py-1.5 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-              >
-                <option value="">Tự động chọn giọng chuẩn nhất (Mặc định)</option>
-                {availableVoices.map((v) => (
-                  <option key={v.voiceURI} value={v.voiceURI}>
-                    {v.name} ({v.lang})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          <div>
+            <label className="text-[10px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider block mb-1">
+              CHỌN LOẠI GIỌNG NÓI ({availableVoices.length} loại giọng):
+            </label>
+            <select
+              value={selectedVoiceId}
+              onChange={(e) => handleVoiceChange(e.target.value)}
+              className="w-full text-xs font-semibold bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-600 rounded-xl px-2.5 py-1.5 text-indigo-700 dark:text-indigo-300 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            >
+              {availableVoices.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </div>
 
           {/* Speed / Rate Selector */}
           <div className="flex items-center justify-between flex-wrap gap-1.5 pt-0.5">

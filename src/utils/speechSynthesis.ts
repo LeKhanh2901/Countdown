@@ -1,18 +1,21 @@
-// Text-to-Speech (TTS) Voice Synthesizer for Vietnamese AI Assistant
+// Hybrid Text-to-Speech (TTS) Engine: Studio Neural Audio + Browser SpeechSynthesis
 
 export interface VoiceOption {
+  id: string;
   name: string;
   lang: string;
-  voiceURI: string;
-  isDefault: boolean;
+  type: 'studio' | 'browser';
+  voiceURI?: string;
+  description: string;
 }
 
 class VoiceSynthesizer {
   private isSpeakingActive: boolean = false;
   private currentUtterance: SpeechSynthesisUtterance | null = null;
+  private currentAudio: HTMLAudioElement | null = null;
   private voiceEnabled: boolean = true;
-  private selectedVoiceURI: string | null = null;
-  private rate: number = 1.2; // Default natural lively Vietnamese speed
+  private selectedVoiceId: string = 'studio_female'; // Default to Studio Natural Female Voice
+  private rate: number = 1.25; // Default fast & lively speed
   private pitch: number = 1.0;
 
   constructor() {
@@ -22,19 +25,14 @@ class VoiceSynthesizer {
         this.voiceEnabled = savedEnabled === 'true';
       }
 
-      const savedVoice = localStorage.getItem('mycountdown_ai_voice_uri');
-      if (savedVoice) {
-        this.selectedVoiceURI = savedVoice;
+      const savedVoiceId = localStorage.getItem('mycountdown_ai_voice_id');
+      if (savedVoiceId) {
+        this.selectedVoiceId = savedVoiceId;
       }
 
       const savedRate = localStorage.getItem('mycountdown_ai_voice_rate');
       if (savedRate) {
-        this.rate = parseFloat(savedRate) || 1.2;
-      }
-
-      const savedPitch = localStorage.getItem('mycountdown_ai_voice_pitch');
-      if (savedPitch) {
-        this.pitch = parseFloat(savedPitch) || 1.0;
+        this.rate = parseFloat(savedRate) || 1.25;
       }
     }
   }
@@ -53,15 +51,15 @@ class VoiceSynthesizer {
     return this.voiceEnabled;
   }
 
-  public setSelectedVoiceURI(voiceURI: string) {
-    this.selectedVoiceURI = voiceURI;
+  public setSelectedVoiceId(id: string) {
+    this.selectedVoiceId = id;
     if (typeof window !== 'undefined') {
-      localStorage.setItem('mycountdown_ai_voice_uri', voiceURI);
+      localStorage.setItem('mycountdown_ai_voice_id', id);
     }
   }
 
-  public getSelectedVoiceURI(): string | null {
-    return this.selectedVoiceURI;
+  public getSelectedVoiceId(): string {
+    return this.selectedVoiceId;
   }
 
   public setRate(rate: number) {
@@ -75,127 +73,146 @@ class VoiceSynthesizer {
     return this.rate;
   }
 
-  public setPitch(pitch: number) {
-    this.pitch = pitch;
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('mycountdown_ai_voice_pitch', String(pitch));
-    }
-  }
-
-  public getPitch(): number {
-    return this.pitch;
-  }
-
   /**
-   * Get all available voices suitable for Vietnamese or installed on system
+   * Get rich list of voice personas (Studio AI Voices + System Installed Voices)
    */
   public getAvailableVoices(): VoiceOption[] {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
-    const rawVoices = window.speechSynthesis.getVoices();
-    if (!rawVoices || rawVoices.length === 0) return [];
+    const list: VoiceOption[] = [
+      {
+        id: 'studio_female',
+        name: '🎙️ Studio AI Tự Nhiên (Nữ Chuẩn VTV / Truyền Cảm ⭐)',
+        lang: 'vi-VN',
+        type: 'studio',
+        description: 'Giọng đọc AI phòng thu mượt mà, phát âm tiếng Việt chuẩn xác nhất',
+      },
+    ];
 
-    // Filter Vietnamese voices first, then include high-quality natural voices
-    const viVoices = rawVoices.filter(
-      (v) =>
-        v.lang.startsWith('vi') ||
-        v.lang === 'vi-VN' ||
-        v.lang === 'vi_VN' ||
-        v.name.toLowerCase().includes('vietnam') ||
-        v.name.toLowerCase().includes('vietnamese')
-    );
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const rawVoices = window.speechSynthesis.getVoices() || [];
+      const viVoices = rawVoices.filter(
+        (v) =>
+          v.lang.startsWith('vi') ||
+          v.lang === 'vi-VN' ||
+          v.lang === 'vi_VN' ||
+          v.name.toLowerCase().includes('vietnam') ||
+          v.name.toLowerCase().includes('vietnamese')
+      );
 
-    const targetList = viVoices.length > 0 ? viVoices : rawVoices;
+      const browserList = viVoices.length > 0 ? viVoices : rawVoices.slice(0, 5);
 
-    return targetList.map((v) => ({
-      name: v.name,
-      lang: v.lang,
-      voiceURI: v.voiceURI,
-      isDefault: v.default,
-    }));
+      browserList.forEach((v) => {
+        list.push({
+          id: `browser_${v.voiceURI}`,
+          name: `💻 ${v.name} (${v.lang})`,
+          lang: v.lang,
+          type: 'browser',
+          voiceURI: v.voiceURI,
+          description: 'Giọng đọc cục bộ của hệ điều hành',
+        });
+      });
+    }
+
+    return list;
   }
 
   /**
-   * Clean markdown symbols, bullets, asterisks, URLs, and emojis for natural TTS reading
+   * Clean text for speech synthesis
    */
   private cleanTextForSpeech(rawText: string): string {
     return rawText
-      // Remove URLs
       .replace(/https?:\/\/\S+/gi, '')
-      // Remove Markdown links [text](url) -> text
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-      // Remove Bold/Italic asterisks and underscores
       .replace(/[*_#`~]/g, '')
-      // Remove markdown list bullets and dashes
       .replace(/^[-*•]\s+/gm, '')
-      // Remove excess whitespace and newlines
       .replace(/\n+/g, '. ')
       .replace(/\s{2,}/g, ' ')
       .trim();
   }
 
   /**
-   * Find best matching Vietnamese voice in the browser or user's selected voice
+   * Speak using Natural Studio Neural Audio Stream
    */
-  private getVietnameseVoice(): SpeechSynthesisVoice | null {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
-    const voices = window.speechSynthesis.getVoices();
-    if (!voices || voices.length === 0) return null;
+  private speakStudio(
+    text: string,
+    rate: number,
+    callbacks?: { onStart?: () => void; onEnd?: () => void; onError?: () => void }
+  ) {
+    this.stop();
 
-    // 1. User selected voice
-    if (this.selectedVoiceURI) {
-      const matched = voices.find((v) => v.voiceURI === this.selectedVoiceURI);
-      if (matched) return matched;
-    }
+    // Split long text into natural sentences (up to 200 chars each)
+    const sentences = text
+      .split(/(?<=[.!?,\n])\s+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
 
-    // 2. Exact vi-VN match
-    const viVoice = voices.find((v) => v.lang === 'vi-VN' || v.lang === 'vi_VN' || v.lang.startsWith('vi'));
-    if (viVoice) return viVoice;
+    if (sentences.length === 0) return;
 
-    // 3. Name contains Vietnamese
-    const namedViVoice = voices.find((v) => v.name.toLowerCase().includes('vietnam') || v.name.toLowerCase().includes('vietnamese'));
-    if (namedViVoice) return namedViVoice;
+    let currentIndex = 0;
+    this.isSpeakingActive = true;
+    callbacks?.onStart?.();
 
-    return null;
+    const playNext = () => {
+      if (!this.isSpeakingActive || currentIndex >= sentences.length) {
+        this.isSpeakingActive = false;
+        this.currentAudio = null;
+        callbacks?.onEnd?.();
+        return;
+      }
+
+      const sentence = sentences[currentIndex++];
+      const audioUrl = `/api/tts?text=${encodeURIComponent(sentence)}&lang=vi`;
+      const audio = new Audio(audioUrl);
+      this.currentAudio = audio;
+      audio.playbackRate = rate;
+
+      audio.onended = () => {
+        playNext();
+      };
+
+      audio.onerror = () => {
+        // Fallback to browser TTS if server endpoint fails
+        this.speakBrowser(sentence, rate, {
+          onEnd: () => playNext(),
+        });
+      };
+
+      audio.play().catch(() => {
+        this.isSpeakingActive = false;
+        callbacks?.onError?.();
+      });
+    };
+
+    playNext();
   }
 
   /**
-   * Speak a text message using native browser speech synthesis
+   * Speak using Browser Native SpeechSynthesis
    */
-  public speak(
+  private speakBrowser(
     text: string,
-    callbacks?: {
-      onStart?: () => void;
-      onEnd?: () => void;
-      onError?: () => void;
-      rateOverride?: number;
-      pitchOverride?: number;
-      voiceURIOverride?: string;
-    }
+    rate: number,
+    callbacks?: { onStart?: () => void; onEnd?: () => void; onError?: () => void },
+    voiceURIOverride?: string
   ) {
-    if (!this.voiceEnabled) return;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
 
-    const cleaned = this.cleanTextForSpeech(text);
-    if (!cleaned) return;
-
     try {
-      // Cancel previous ongoing speech
       window.speechSynthesis.cancel();
 
-      const utterance = new SpeechSynthesisUtterance(cleaned);
+      const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = 'vi-VN';
-      utterance.rate = callbacks?.rateOverride ?? this.rate;
-      utterance.pitch = callbacks?.pitchOverride ?? this.pitch;
+      utterance.rate = rate;
+      utterance.pitch = this.pitch;
 
       const voices = window.speechSynthesis.getVoices();
-      if (callbacks?.voiceURIOverride) {
-        const found = voices.find((v) => v.voiceURI === callbacks.voiceURIOverride);
+      const targetURI = voiceURIOverride || (this.selectedVoiceId.startsWith('browser_') ? this.selectedVoiceId.replace('browser_', '') : null);
+
+      if (targetURI) {
+        const found = voices.find((v) => v.voiceURI === targetURI);
         if (found) utterance.voice = found;
       } else {
-        const voice = this.getVietnameseVoice();
-        if (voice) {
-          utterance.voice = voice;
-        }
+        const viVoice = voices.find((v) => v.lang.startsWith('vi') || v.name.toLowerCase().includes('vietnam'));
+        if (viVoice) utterance.voice = viVoice;
       }
 
       utterance.onstart = () => {
@@ -221,18 +238,54 @@ class VoiceSynthesizer {
 
       window.speechSynthesis.speak(utterance);
     } catch (err) {
-      console.warn('Speech synthesis not permitted or failed:', err);
+      console.warn('Browser TTS failed:', err);
+    }
+  }
+
+  /**
+   * Speak a text message using selected voice engine
+   */
+  public speak(
+    text: string,
+    callbacks?: {
+      onStart?: () => void;
+      onEnd?: () => void;
+      onError?: () => void;
+      rateOverride?: number;
+      voiceIdOverride?: string;
+    }
+  ) {
+    if (!this.voiceEnabled) return;
+
+    const cleaned = this.cleanTextForSpeech(text);
+    if (!cleaned) return;
+
+    const activeVoiceId = callbacks?.voiceIdOverride || this.selectedVoiceId;
+    const activeRate = callbacks?.rateOverride ?? this.rate;
+
+    if (activeVoiceId === 'studio_female') {
+      this.speakStudio(cleaned, activeRate, callbacks);
+    } else {
+      const voiceURI = activeVoiceId.replace('browser_', '');
+      this.speakBrowser(cleaned, activeRate, callbacks, voiceURI);
     }
   }
 
   public stop() {
+    if (this.currentAudio) {
+      try {
+        this.currentAudio.pause();
+        this.currentAudio.currentTime = 0;
+      } catch {}
+      this.currentAudio = null;
+    }
+
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
-      } catch {
-        // ignored
-      }
+      } catch {}
     }
+
     this.isSpeakingActive = false;
     this.currentUtterance = null;
   }

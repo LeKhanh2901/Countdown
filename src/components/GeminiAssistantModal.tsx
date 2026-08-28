@@ -131,16 +131,16 @@ export const GeminiAssistantModal: React.FC<GeminiAssistantModalProps> = React.m
   const [dbReady, setDbReady] = useState<boolean>(false);
   const [isVoiceOutput, setIsVoiceOutput] = useState<boolean>(() => voiceSynthesizer.getVoiceEnabled());
   const [showVoiceSettings, setShowVoiceSettings] = useState<boolean>(false);
-  const [selectedVoiceURI, setSelectedVoiceURI] = useState<string>(() => voiceSynthesizer.getSelectedVoiceURI() || '');
+  const [selectedVoiceId, setSelectedVoiceId] = useState<string>(() => voiceSynthesizer.getSelectedVoiceId());
   const [voiceRate, setVoiceRate] = useState<number>(() => voiceSynthesizer.getRate());
-  const [availableVoices, setAvailableVoices] = useState<{ name: string; lang: string; voiceURI: string }[]>([]);
+  const [availableVoices, setAvailableVoices] = useState<{ id: string; name: string; type: string }[]>([]);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const initialCommandExecutedRef = useRef<string | null>(null);
   const isInitialLoadDoneRef = useRef<boolean>(false);
 
-  // Load available system/browser voices
+  // Load available voices (Studio Neural + Browser)
   useEffect(() => {
     function loadVoices() {
       const v = voiceSynthesizer.getAvailableVoices();
@@ -608,21 +608,21 @@ export const GeminiAssistantModal: React.FC<GeminiAssistantModalProps> = React.m
                 {/* Voice Selection */}
                 <div className="mt-2.5">
                   <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-1">
-                    CHỌN GIỌNG NÓI ({availableVoices.length} giọng):
+                    CHỌN GIỌNG NÓI ({availableVoices.length} loại giọng):
                   </label>
                   <select
-                    value={selectedVoiceURI}
+                    value={selectedVoiceId}
                     onChange={(e) => {
                       const val = e.target.value;
-                      setSelectedVoiceURI(val);
-                      voiceSynthesizer.setSelectedVoiceURI(val);
+                      setSelectedVoiceId(val);
+                      voiceSynthesizer.setSelectedVoiceId(val);
+                      voiceSynthesizer.speak('Đã đổi sang giọng này!');
                     }}
-                    className="w-full text-xs font-medium bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    className="w-full text-xs font-semibold bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-indigo-700 dark:text-indigo-300"
                   >
-                    <option value="">Tự động chọn giọng chuẩn nhất</option>
                     {availableVoices.map((v) => (
-                      <option key={v.voiceURI} value={v.voiceURI}>
-                        {v.name} ({v.lang})
+                      <option key={v.id} value={v.id}>
+                        {v.name}
                       </option>
                     ))}
                   </select>
