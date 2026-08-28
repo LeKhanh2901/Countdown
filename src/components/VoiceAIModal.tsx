@@ -140,6 +140,8 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
 
   const dialogueEndRef = useRef<HTMLDivElement>(null);
   const isListeningRef = useRef<boolean>(false);
+  const isProcessingRef = useRef<boolean>(false);
+  const accumulatedSpeechRef = useRef<string>('');
   const recognitionRef = useRef<ISpeechRecognitionInstance | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
@@ -306,6 +308,8 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
       };
 
       recognition.onresult = (event: ISpeechRecognitionEvent) => {
+        if (isProcessingRef.current) return;
+
         let finalStr = '';
         let interimStr = '';
 
@@ -317,27 +321,31 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
           }
         }
 
-        if (finalStr) {
-          setTranscript((prev) => {
-            const combined = prev ? `${prev} ${finalStr.trim()}` : finalStr.trim();
-            return combined;
-          });
+        if (finalStr.trim()) {
+          const prev = accumulatedSpeechRef.current;
+          accumulatedSpeechRef.current = prev ? `${prev} ${finalStr.trim()}` : finalStr.trim();
+          setTranscript(accumulatedSpeechRef.current);
         }
         setInterimTranscript(interimStr);
 
-        // Auto-send on pause after 1.8s of finished speech
-        if (autoSendTimerRef.current) clearTimeout(autoSendTimerRef.current);
-        if (finalStr.trim() || interimStr.trim()) {
+        // Single clean auto-send debounce timer after user finishes speaking (1.5s silence)
+        if (autoSendTimerRef.current) {
+          clearTimeout(autoSendTimerRef.current);
+          autoSendTimerRef.current = null;
+        }
+
+        const candidate = `${accumulatedSpeechRef.current} ${interimStr}`.trim();
+        if (candidate.length > 0) {
           autoSendTimerRef.current = setTimeout(() => {
-            setTranscript((latest) => {
-              const fullCommand = `${latest} ${interimStr}`.trim();
-              if (fullCommand) {
-                executeUserQuery.current(fullCommand);
-              }
-              return '';
-            });
-            setInterimTranscript('');
-          }, 1800);
+            if (isProcessingRef.current) return;
+            const fullCommand = `${accumulatedSpeechRef.current} ${interimStr}`.trim();
+            if (fullCommand) {
+              accumulatedSpeechRef.current = '';
+              setTranscript('');
+              setInterimTranscript('');
+              executeUserQuery.current(fullCommand);
+            }
+          }, 1500);
         }
       };
 
@@ -352,7 +360,7 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
       };
 
       recognition.onend = () => {
-        if (isOpenRef.current && isListeningRef.current) {
+        if (isOpenRef.current && isListeningRef.current && !isProcessingRef.current) {
           try {
             recognition.start();
           } catch {
@@ -373,6 +381,12 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
 
   const startListeningSession = useCallback(() => {
     voiceSynthesizer.stop();
+    isProcessingRef.current = false;
+    accumulatedSpeechRef.current = '';
+    if (autoSendTimerRef.current) {
+      clearTimeout(autoSendTimerRef.current);
+      autoSendTimerRef.current = null;
+    }
     setVoiceState('listening');
     setTranscript('');
     setInterimTranscript('');
@@ -385,10 +399,16 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
 
   // Execute full conversational query directly on Voice AI modal
   executeUserQuery.current = async (queryText: string) => {
+    if (isProcessingRef.current) return;
     const cleanQuery = queryText.trim();
     if (!cleanQuery) return;
 
-    if (autoSendTimerRef.current) clearTimeout(autoSendTimerRef.current);
+    isProcessingRef.current = true;
+    if (autoSendTimerRef.current) {
+      clearTimeout(autoSendTimerRef.current);
+      autoSendTimerRef.current = null;
+    }
+    accumulatedSpeechRef.current = '';
     soundManager.playVoiceExecute();
 
     // Pause mic while AI processes
@@ -591,6 +611,7 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
 
       voiceSynthesizer.speak(aiText, {
         onEnd: () => {
+          isProcessingRef.current = false;
           if (isOpenRef.current && autoContinue) {
             startListeningSession();
           } else {
@@ -599,12 +620,14 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
           }
         },
         onError: () => {
+          isProcessingRef.current = false;
           if (isOpenRef.current && autoContinue) {
             startListeningSession();
           }
         },
       });
     } catch (err: unknown) {
+      isProcessingRef.current = false;
       const errMsg = err instanceof Error ? err.message : 'Lỗi kết nối';
       const errorTurn: DialogueTurn = {
         id: `err_${Date.now()}`,
