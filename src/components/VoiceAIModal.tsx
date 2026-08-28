@@ -449,7 +449,7 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
         body: JSON.stringify({
           messages: [
             ...dialogueHistory
-              .filter((d) => d.id !== 'welcome')
+              .filter((d) => d.id !== 'welcome' && !d.id.startsWith('err_') && !d.text.startsWith('❌'))
               .map((d) => ({
                 role: d.sender === 'user' ? 'user' : 'assistant',
                 content: d.text,

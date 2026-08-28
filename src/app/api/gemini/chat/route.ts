@@ -222,14 +222,31 @@ QUY TẮC PHỤC VỤ QUAN TRỌNG:
 5. CỰC KỲ QUAN TRỌNG: Bạn LUÔN LUÔN PHẢI TRẢ LỜI BẰNG VĂN BẢN (Text) ấm áp, rõ ràng, giàu thông tin và tự nhiên cho dù bạn có gọi công cụ (Function Calling) hay không. Tuyệt đối không để trống câu trả lời văn bản.
 `.trim();
 
-    const contents = messages.map((m: { role: string; content: string }) => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.content }],
-    }));
+    const sanitizedContents: { role: string; parts: { text: string }[] }[] = [];
+
+    for (const m of messages) {
+      if (!m || typeof m.content !== 'string' || !m.content.trim()) continue;
+      if (m.content.startsWith('❌') || m.content.startsWith('Lỗi:')) continue;
+      const role = m.role === 'assistant' || m.role === 'model' ? 'model' : 'user';
+
+      const last = sanitizedContents[sanitizedContents.length - 1];
+      if (last && last.role === role) {
+        last.parts[0].text += `\n${m.content.trim()}`;
+      } else {
+        sanitizedContents.push({
+          role,
+          parts: [{ text: m.content.trim() }],
+        });
+      }
+    }
+
+    if (sanitizedContents.length === 0) {
+      sanitizedContents.push({ role: 'user', parts: [{ text: 'Xin chào' }] });
+    }
 
     const response = await ai.models.generateContent({
       model: 'gemini-3.6-flash',
-      contents,
+      contents: sanitizedContents,
       config: {
         systemInstruction,
         temperature: 0.7,
