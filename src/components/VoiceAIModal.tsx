@@ -67,15 +67,49 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = ({
   const [transcript, setTranscript] = useState<string>('');
   const [interimTranscript, setInterimTranscript] = useState<string>('');
   const [isListening, setIsListening] = useState<boolean>(false);
-  const [audioLevel, setAudioLevel] = useState<number>(0);
   const [systemStatus, setSystemStatus] = useState<string>('Khởi tạo hệ thống...');
 
+  const isOpenRef = useRef<boolean>(isOpen);
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+  }, [isOpen]);
+
+  const isListeningRef = useRef<boolean>(false);
   const recognitionRef = useRef<ISpeechRecognitionInstance | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
   const animationFrameRef = useRef<number | null>(null);
   const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Direct DOM Refs for 60fps audio visualizer (0 React Re-renders)
+  const energyRingRef = useRef<HTMLDivElement>(null);
+  const coreSphereRef = useRef<HTMLDivElement>(null);
+  const eqBarsRef = useRef<(HTMLSpanElement | null)[]>([]);
+
+  const applyAudioLevelToDOM = useCallback((level: number) => {
+    if (energyRingRef.current) {
+      energyRingRef.current.style.transform = `scale(${1 + level * 0.45})`;
+    }
+    if (coreSphereRef.current) {
+      coreSphereRef.current.style.transform = `scale(${1 + level * 0.25})`;
+    }
+    const bars = eqBarsRef.current;
+    if (bars && bars.length > 0) {
+      for (let i = 0; i < 18; i++) {
+        const bar = bars[i];
+        if (bar) {
+          const distance = Math.abs(i - 8.5);
+          const heightMultiplier = Math.max(0.2, 1 - distance * 0.09);
+          const barHeight = Math.max(
+            4,
+            Math.round(24 * (level * 1.6 + 0.15) * heightMultiplier)
+          );
+          bar.style.height = `${Math.min(24, barHeight)}px`;
+        }
+      }
+    }
+  }, []);
 
   const cleanupAudioAndSpeech = useCallback(() => {
     if (silenceTimerRef.current) {
@@ -107,9 +141,10 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = ({
       }
       audioContextRef.current = null;
     }
+    isListeningRef.current = false;
     setIsListening(false);
-    setAudioLevel(0);
-  }, []);
+    applyAudioLevelToDOM(0);
+  }, [applyAudioLevelToDOM]);
 
   const startAudioStream = useCallback(async () => {
     try {
@@ -141,7 +176,7 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = ({
         }
         const avg = sum / bufferLength;
         const normalized = Math.min(1, avg / 120);
-        setAudioLevel(normalized);
+        applyAudioLevelToDOM(normalized);
 
         animationFrameRef.current = requestAnimationFrame(updateLevel);
       };
@@ -153,12 +188,12 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = ({
       const simulateLevel = () => {
         angle += 0.08;
         const fakeLevel = Math.abs(Math.sin(angle) * 0.4) + 0.1;
-        setAudioLevel(fakeLevel);
+        applyAudioLevelToDOM(fakeLevel);
         animationFrameRef.current = requestAnimationFrame(simulateLevel);
       };
       simulateLevel();
     }
-  }, []);
+  }, [applyAudioLevelToDOM]);
 
   const startSpeechRecognition = useCallback((SpeechRecognitionClass: SpeechRecognitionConstructor) => {
     try {
@@ -169,6 +204,7 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = ({
       recognition.maxAlternatives = 1;
 
       recognition.onstart = () => {
+        isListeningRef.current = true;
         setIsListening(true);
         setSystemStatus('VOICE AI ONLINE • ĐANG LẮNG NGHE...');
       };
@@ -200,6 +236,7 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = ({
         console.warn('Speech recognition error:', event.error);
         if (event.error === 'not-allowed') {
           setSystemStatus('Chưa được cấp quyền truy cập Micro.');
+          isListeningRef.current = false;
           setIsListening(false);
         } else if (event.error !== 'no-speech') {
           setSystemStatus(`Lỗi nhận diện: ${event.error}`);
@@ -207,13 +244,15 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = ({
       };
 
       recognition.onend = () => {
-        if (isOpen && isListening) {
+        if (isOpenRef.current && isListeningRef.current) {
           try {
             recognition.start();
           } catch {
+            isListeningRef.current = false;
             setIsListening(false);
           }
         } else {
+          isListeningRef.current = false;
           setIsListening(false);
         }
       };
@@ -224,9 +263,9 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = ({
       console.error('Failed to start SpeechRecognition:', e);
       setSystemStatus('Không thể khởi chạy nhận diện giọng nói.');
     }
-  }, [isOpen, isListening]);
+  }, []);
 
-  // Initialize Speech Recognition and Audio Visualizer on Open
+  // Initialize Speech Recognition and Audio Visualizer on Open (Only runs once when opened)
   useEffect(() => {
     if (!isOpen) return;
 
@@ -264,6 +303,7 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = ({
           // ignore
         }
       }
+      isListeningRef.current = false;
       setIsListening(false);
       setSystemStatus('ĐÃ TẠM DỪNG THU ÂM');
     } else {
@@ -295,7 +335,6 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = ({
   if (!isOpen) return null;
 
   const fullText = `${transcript} ${interimTranscript}`.trim();
-  const pulseScale = 1 + audioLevel * 0.45;
 
   return (
     <div className="fixed inset-0 z-[300] flex items-center justify-center px-2.5 py-3 sm:p-6 bg-slate-950/80 backdrop-blur-md animate-fadeIn">
@@ -357,28 +396,24 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = ({
             {/* 5. Middle Segmented Gear Ring */}
             <div className="absolute inset-7 sm:inset-9 rounded-full border-2 border-sky-400/60 border-t-transparent border-b-transparent animate-voice-spin-medium" />
 
-            {/* 6. Sound-Reactive Expanding Energy Wave Ring */}
+            {/* 6. Sound-Reactive Expanding Energy Wave Ring (Direct Ref) */}
             <div
+              ref={energyRingRef}
               className="absolute inset-9 sm:inset-12 rounded-full border-2 border-sky-400/80 transition-transform duration-75 ease-out pointer-events-none"
-              style={{
-                transform: `scale(${pulseScale})`,
-              }}
             />
 
             {/* 7. Inner High-Speed Laser Ring */}
             <div className="absolute inset-11 sm:inset-14 rounded-full border border-sky-400/50 border-r-transparent border-l-transparent animate-voice-spin-fast pointer-events-none" />
 
-            {/* 8. Core Interactive Sphere */}
+            {/* 8. Core Interactive Sphere (Direct Ref) */}
             <div
+              ref={coreSphereRef}
               className={`relative w-20 h-20 sm:w-28 sm:h-28 rounded-full flex items-center justify-center text-white shadow-xl transition-all duration-150 cursor-pointer ${
                 isListening
                   ? 'bg-gradient-to-tr from-sky-600 via-indigo-600 to-sky-500 hover:from-sky-500 hover:to-indigo-500'
                   : 'bg-gradient-to-tr from-gray-500 to-slate-600'
               }`}
               onClick={handleToggleMic}
-              style={{
-                transform: `scale(${1 + audioLevel * 0.25})`,
-              }}
               title={isListening ? 'Nhấn để tạm dừng' : 'Nhấn để tiếp tục nghe'}
             >
               {/* Inner Reactor Grid Pattern */}
@@ -397,23 +432,18 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = ({
             </div>
           </div>
 
-          {/* Equalizer Frequency Spectrum Bars */}
+          {/* Equalizer Frequency Spectrum Bars (Direct Ref) */}
           <div className="flex items-center justify-center gap-1 sm:gap-1.5 h-6 sm:h-8 mt-3 sm:mt-5 px-3 sm:px-4 py-1 rounded-2xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700">
-            {Array.from({ length: 18 }).map((_, idx) => {
-              const distance = Math.abs(idx - 8.5);
-              const heightMultiplier = Math.max(0.2, 1 - distance * 0.09);
-              const barHeight = Math.max(
-                4,
-                Math.round(24 * (audioLevel * 1.6 + 0.15) * heightMultiplier)
-              );
-              return (
-                <span
-                  key={idx}
-                  className="w-1 sm:w-1.5 rounded-full bg-sky-500 dark:bg-sky-400 transition-all duration-75"
-                  style={{ height: `${Math.min(24, barHeight)}px` }}
-                />
-              );
-            })}
+            {Array.from({ length: 18 }).map((_, idx) => (
+              <span
+                key={idx}
+                ref={(el) => {
+                  eqBarsRef.current[idx] = el;
+                }}
+                className="w-1 sm:w-1.5 rounded-full bg-sky-500 dark:bg-sky-400 transition-all duration-75"
+                style={{ height: '4px' }}
+              />
+            ))}
           </div>
 
           {/* System Status Readout Badge */}
