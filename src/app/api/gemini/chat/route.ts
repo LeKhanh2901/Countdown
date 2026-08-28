@@ -228,7 +228,7 @@ QUY TẮC PHỤC VỤ QUAN TRỌNG:
     }));
 
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.6-flash',
       contents,
       config: {
         systemInstruction,
@@ -260,11 +260,38 @@ QUY TẮC PHỤC VỤ QUAN TRỌNG:
     if (!responseText.trim() && functionCalls.length > 0) {
       const descriptions = functionCalls.map((fc) => {
         const args = (fc.args || {}) as Record<string, unknown>;
-        if (fc.name === 'add_weight_log') return `Đã ghi nhận cân nặng ${args.weight}kg vào biểu đồ của bạn`;
-        if (fc.name === 'add_daily_tasks') return 'Đã thêm các công việc mới vào Checklist hôm nay';
-        if (fc.name === 'update_countdown_goal') return `Đã cập nhật mục tiêu "${args.title || 'mới'}" cho bạn`;
-        if (fc.name === 'update_weight_target') return `Đã cập nhật mục tiêu cân nặng ${args.targetWeight}kg`;
-        return 'Đã hoàn tất yêu cầu của bạn';
+        if (fc.name === 'add_weight_log') {
+          return `Đã ghi nhận cân nặng ${args.weight} kg vào ngày ${args.date || 'hôm nay'} cho bạn`;
+        }
+        if (fc.name === 'add_daily_tasks') {
+          const taskCount = Array.isArray(args.tasks) ? args.tasks.length : 1;
+          return `Đã thêm ${taskCount} công việc mới vào Checklist của bạn`;
+        }
+        if (fc.name === 'update_countdown_goal') {
+          return `Đã cập nhật mục tiêu "${args.title || 'mới'}" của bạn thành công`;
+        }
+        if (fc.name === 'update_weight_target') {
+          return `Đã cập nhật mục tiêu cân nặng ${args.targetWeight} kg cho bạn`;
+        }
+        if (fc.name === 'delete_all_weight_logs') {
+          return 'Đã xóa toàn bộ lịch sử cân nặng theo yêu cầu';
+        }
+        if (fc.name === 'delete_weight_log') {
+          return `Đã xóa bản ghi cân nặng ${args.id || args.date || ''}`;
+        }
+        if (fc.name === 'delete_daily_tasks') {
+          return 'Đã xóa các đầu việc trong Checklist theo yêu cầu';
+        }
+        if (fc.name === 'add_notion_tasks') {
+          return 'Đã thêm các đầu việc vào cẩm nang của bạn';
+        }
+        if (fc.name === 'create_notion_category') {
+          return `Đã tạo chuyên mục mới "${args.title}"`;
+        }
+        if (fc.name === 'add_notion_link') {
+          return `Đã lưu liên kết "${args.title}"`;
+        }
+        return 'Đã thực hiện xong yêu cầu của bạn';
       });
       responseText = `Tuyệt vời! ${descriptions.join('. ')}. Chúc bạn luôn giữ vững kỷ luật và tràn đầy năng lượng nhé! ✨`;
     }
