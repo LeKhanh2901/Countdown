@@ -105,6 +105,7 @@ export const TiptapEditor: React.FC<TiptapEditorProps> = ({
       }),
     ],
     content: formatInitialContentToHtml(initialContent),
+    immediatelyRender: false,
     editorProps: {
       attributes: {
         class:

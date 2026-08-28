@@ -97,7 +97,7 @@ function dbRowToMessage(row: Record<string, unknown>): ChatMessage {
   };
 }
 
-export const GeminiAssistantModal: React.FC<GeminiAssistantModalProps> = ({
+export const GeminiAssistantModal: React.FC<GeminiAssistantModalProps> = React.memo(({
   isOpen,
   onClose,
   goal,
@@ -766,4 +766,6 @@ export const GeminiAssistantModal: React.FC<GeminiAssistantModalProps> = ({
       />
     </div>
   );
-};
+});
+
+GeminiAssistantModal.displayName = 'GeminiAssistantModal';

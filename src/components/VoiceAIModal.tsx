@@ -59,7 +59,7 @@ interface IWindow extends Window {
   webkitAudioContext?: typeof AudioContext;
 }
 
-export const VoiceAIModal: React.FC<VoiceAIModalProps> = ({
+export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
   isOpen,
   onClose,
   onCommandSubmit,
@@ -546,4 +546,6 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = ({
       </div>
     </div>
   );
-};
+});
+
+VoiceAIModal.displayName = 'VoiceAIModal';

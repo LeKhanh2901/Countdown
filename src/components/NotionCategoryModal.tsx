@@ -130,7 +130,7 @@ const categoryPresetSuggestions: Record<string, { categories: string[]; tags: st
     tags: ['Minimalist', 'Chic', 'Old Money', 'Hack chân dài', 'Lưng cao', 'Blazer', 'Sneaker trắng', 'Loafer', 'Taobao/Shopee'],
   },
 };
-export const NotionCategoryModal: React.FC<NotionCategoryModalProps> = ({
+export const NotionCategoryModal: React.FC<NotionCategoryModalProps> = React.memo(({
   isOpen,
   onClose,
   category,
@@ -1269,4 +1269,6 @@ export const NotionCategoryModal: React.FC<NotionCategoryModalProps> = ({
       </div>
     </div>
   );
-};
+});
+
+NotionCategoryModal.displayName = 'NotionCategoryModal';

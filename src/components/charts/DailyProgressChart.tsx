@@ -35,7 +35,7 @@ interface DailyProgressChartProps {
 
 const CATEGORY_COLORS = ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#8b5cf6'];
 
-export const DailyProgressChart: React.FC<DailyProgressChartProps> = ({
+export const DailyProgressChart: React.FC<DailyProgressChartProps> = React.memo(({
   dailyProgressData,
   tasks,
   masterCategories,
@@ -490,4 +490,6 @@ export const DailyProgressChart: React.FC<DailyProgressChartProps> = ({
       )}
     </div>
   );
-};
+});
+
+DailyProgressChart.displayName = 'DailyProgressChart';

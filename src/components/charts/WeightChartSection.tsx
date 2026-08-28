@@ -36,7 +36,7 @@ interface WeightChartSectionProps {
   isCompact?: boolean;
 }
 
-export const WeightChartSection: React.FC<WeightChartSectionProps> = ({
+export const WeightChartSection: React.FC<WeightChartSectionProps> = React.memo(({
   logs,
   profile,
   onAddLog,
@@ -658,4 +658,6 @@ export const WeightChartSection: React.FC<WeightChartSectionProps> = ({
       )}
     </div>
   );
-};
+});
+
+WeightChartSection.displayName = 'WeightChartSection';
