@@ -143,41 +143,154 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
 const AIVoiceOutputSetting: React.FC = () => {
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => voiceSynthesizer.getVoiceEnabled());
+  const [selectedVoice, setSelectedVoice] = useState<string>(() => voiceSynthesizer.getSelectedVoiceURI() || '');
+  const [rate, setRate] = useState<number>(() => voiceSynthesizer.getRate());
+  const [availableVoices, setAvailableVoices] = useState<{ name: string; lang: string; voiceURI: string }[]>([]);
+  const [showDetails, setShowDetails] = useState<boolean>(false);
+
+  React.useEffect(() => {
+    function loadVoices() {
+      const v = voiceSynthesizer.getAvailableVoices();
+      setAvailableVoices(v);
+    }
+    loadVoices();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+  }, []);
 
   const handleToggle = () => {
     const next = !voiceEnabled;
     setVoiceEnabled(next);
     voiceSynthesizer.setVoiceEnabled(next);
     if (next) {
-      voiceSynthesizer.speak('Giọng nói AI Assistant đã sẵn sàng đồng hành cùng bạn!');
+      voiceSynthesizer.speak('Giọng nói AI Assistant đã sẵn sàng!');
     }
   };
 
+  const handleVoiceChange = (uri: string) => {
+    setSelectedVoice(uri);
+    voiceSynthesizer.setSelectedVoiceURI(uri);
+  };
+
+  const handleRateChange = (newRate: number) => {
+    setRate(newRate);
+    voiceSynthesizer.setRate(newRate);
+  };
+
+  const handleTestVoice = (customText?: string) => {
+    const text = customText || 'Xin chào! Tôi là trợ lý AI, luôn sẵn sàng giúp bạn hoàn thành mọi mục tiêu!';
+    voiceSynthesizer.speak(text);
+  };
+
   return (
-    <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-gray-700/50 border border-slate-200/70 dark:border-gray-600">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={() => voiceSynthesizer.speak('Xin chào! Tôi là AI Assistant đồng hành cùng bạn mỗi ngày.')}
-          className="p-1 rounded-xl text-violet-500 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/50 transition-all hover:scale-110 active:scale-95 shrink-0"
-          title="Bấm để nghe thử giọng nói AI"
-        >
-          <Sparkles className="w-5 h-5" />
-        </button>
-        <div>
-          <div className="text-xs font-bold text-gray-900 dark:text-white">Giọng nói phản hồi của AI</div>
-          <div className="text-[11px] text-gray-500 dark:text-gray-400">AI tự động cất giọng tiếng Việt khi trả lời</div>
+    <div className="rounded-2xl bg-slate-50 dark:bg-gray-700/50 border border-slate-200/70 dark:border-gray-600 overflow-hidden transition-all">
+      {/* Main Row */}
+      <div className="flex items-center justify-between p-3">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => handleTestVoice()}
+            className="p-1.5 rounded-xl text-violet-500 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/50 transition-all hover:scale-110 active:scale-95 shrink-0"
+            title="Bấm để nghe thử giọng nói AI"
+          >
+            <Sparkles className="w-5 h-5" />
+          </button>
+          <div>
+            <div className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+              <span>Giọng nói phản hồi của AI</span>
+              {voiceEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setShowDetails((v) => !v)}
+                  className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold hover:underline"
+                >
+                  {showDetails ? '(Ẩn tùy chỉnh)' : '(Đổi giọng / Tốc độ ⚙️)'}
+                </button>
+              )}
+            </div>
+            <div className="text-[11px] text-gray-500 dark:text-gray-400">
+              AI tự động cất giọng tiếng Việt khi trả lời ({rate}x tốc độ)
+            </div>
+          </div>
         </div>
+        <button
+          onClick={handleToggle}
+          className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors shrink-0 ${
+            voiceEnabled ? 'bg-indigo-600 justify-end' : 'bg-slate-300 dark:bg-gray-600 justify-start'
+          }`}
+          title={voiceEnabled ? 'Tắt giọng nói AI' : 'Bật giọng nói AI'}
+        >
+          <span className="bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform" />
+        </button>
       </div>
-      <button
-        onClick={handleToggle}
-        className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors shrink-0 ${
-          voiceEnabled ? 'bg-indigo-600 justify-end' : 'bg-slate-300 dark:bg-gray-600 justify-start'
-        }`}
-        title={voiceEnabled ? 'Tắt giọng nói AI' : 'Bật giọng nói AI'}
-      >
-        <span className="bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform" />
-      </button>
+
+      {/* Expanded Voice & Speed Customization Panel */}
+      {voiceEnabled && (showDetails || true) && (
+        <div className="px-3.5 pb-3 pt-1 border-t border-slate-200/60 dark:border-gray-600/60 space-y-2.5 bg-slate-100/40 dark:bg-gray-800/30">
+          {/* Voice Selector */}
+          {availableVoices.length > 1 && (
+            <div>
+              <label className="text-[10px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider block mb-1">
+                CHỌN GIỌNG ĐỌC ({availableVoices.length} giọng có sẵn):
+              </label>
+              <select
+                value={selectedVoice}
+                onChange={(e) => handleVoiceChange(e.target.value)}
+                className="w-full text-xs font-medium bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-600 rounded-xl px-2.5 py-1.5 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              >
+                <option value="">Tự động chọn giọng chuẩn nhất (Mặc định)</option>
+                {availableVoices.map((v) => (
+                  <option key={v.voiceURI} value={v.voiceURI}>
+                    {v.name} ({v.lang})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Speed / Rate Selector */}
+          <div className="flex items-center justify-between flex-wrap gap-1.5 pt-0.5">
+            <div className="flex items-center gap-1">
+              <span className="text-[10px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider">
+                TỐC ĐỘ:
+              </span>
+              {[
+                { val: 1.0, label: '1.0x' },
+                { val: 1.15, label: '1.15x' },
+                { val: 1.25, label: '1.25x ⭐' },
+                { val: 1.35, label: '1.35x' },
+              ].map((item) => (
+                <button
+                  key={item.val}
+                  type="button"
+                  onClick={() => {
+                    handleRateChange(item.val);
+                    handleTestVoice(`Đã đổi sang tốc độ ${item.val}x!`);
+                  }}
+                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition-all ${
+                    rate === item.val
+                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-indigo-50 border border-slate-200 dark:border-gray-600'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Test Voice Button */}
+            <button
+              type="button"
+              onClick={() => handleTestVoice()}
+              className="px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 text-[11px] font-bold transition-all flex items-center gap-1 active:scale-95"
+            >
+              <Volume2 className="w-3.5 h-3.5" />
+              <span>Nghe thử 🔊</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
