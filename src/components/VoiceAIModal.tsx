@@ -10,6 +10,8 @@ import {
   RotateCcw,
   Activity,
   Radio,
+  Settings2,
+  Volume2,
 } from 'lucide-react';
 import { soundManager } from '../utils/soundEffects';
 import { voiceSynthesizer } from '../utils/speechSynthesis';
@@ -68,6 +70,21 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
   const [interimTranscript, setInterimTranscript] = useState<string>('');
   const [isListening, setIsListening] = useState<boolean>(false);
   const [systemStatus, setSystemStatus] = useState<string>('Khởi tạo hệ thống...');
+  const [showVoiceSettings, setShowVoiceSettings] = useState<boolean>(false);
+  const [selectedVoiceURI, setSelectedVoiceURI] = useState<string>(() => voiceSynthesizer.getSelectedVoiceURI() || '');
+  const [voiceRate, setVoiceRate] = useState<number>(() => voiceSynthesizer.getRate());
+  const [availableVoices, setAvailableVoices] = useState<{ name: string; lang: string; voiceURI: string }[]>([]);
+
+  useEffect(() => {
+    function loadVoices() {
+      const v = voiceSynthesizer.getAvailableVoices();
+      setAvailableVoices(v);
+    }
+    loadVoices();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+  }, []);
 
   const isOpenRef = useRef<boolean>(isOpen);
   useEffect(() => {
@@ -361,13 +378,115 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
             </div>
           </div>
 
-          <button
-            onClick={onClose}
-            className="p-1.5 sm:p-2 rounded-xl sm:rounded-2xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-gray-800 transition-colors shrink-0"
-            title="Đóng cửa sổ"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 relative">
+            <button
+              onClick={() => setShowVoiceSettings((prev) => !prev)}
+              className={`p-1.5 sm:p-2 rounded-xl sm:rounded-2xl transition-colors ${
+                showVoiceSettings
+                  ? 'text-sky-600 dark:text-sky-300 bg-sky-100 dark:bg-sky-900/60'
+                  : 'text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-gray-800'
+              }`}
+              title="Đổi giọng đọc & Tốc độ phát"
+            >
+              <Settings2 className="w-4 h-4 sm:w-5 sm:h-5" />
+            </button>
+
+            {/* Voice Settings HUD Popover */}
+            {showVoiceSettings && (
+              <div className="absolute right-0 top-full mt-2 w-72 sm:w-80 rounded-2xl bg-white dark:bg-gray-900 border border-sky-200 dark:border-sky-800 shadow-2xl p-3.5 z-50 animate-scaleUp text-slate-800 dark:text-gray-100">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-gray-800">
+                  <span className="text-xs font-bold font-mono uppercase tracking-wide text-sky-600 dark:text-sky-400">
+                    🎙️ CÀI ĐẶT GIỌNG ĐỌC AI
+                  </span>
+                  <button
+                    onClick={() => setShowVoiceSettings(false)}
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* Voice Selection */}
+                <div className="mt-2.5">
+                  <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-1">
+                    CHỌN GIỌNG NÓI ({availableVoices.length} giọng):
+                  </label>
+                  <select
+                    value={selectedVoiceURI}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSelectedVoiceURI(val);
+                      voiceSynthesizer.setSelectedVoiceURI(val);
+                    }}
+                    className="w-full text-xs font-medium bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                  >
+                    <option value="">Tự động chọn giọng chuẩn nhất</option>
+                    {availableVoices.map((v) => (
+                      <option key={v.voiceURI} value={v.voiceURI}>
+                        {v.name} ({v.lang})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Speed Selection */}
+                <div className="mt-2.5">
+                  <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-1">
+                    TỐC ĐỘ ĐỌC:
+                  </label>
+                  <div className="grid grid-cols-4 gap-1">
+                    {[
+                      { val: 1.0, label: '1.0x' },
+                      { val: 1.15, label: '1.15x' },
+                      { val: 1.25, label: '1.25x ⭐' },
+                      { val: 1.35, label: '1.35x' },
+                    ].map((item) => (
+                      <button
+                        key={item.val}
+                        type="button"
+                        onClick={() => {
+                          setVoiceRate(item.val);
+                          voiceSynthesizer.setRate(item.val);
+                          voiceSynthesizer.speak(`Tốc độ ${item.val}x`);
+                        }}
+                        className={`py-1 rounded-lg text-[10px] font-bold transition-all text-center ${
+                          voiceRate === item.val
+                            ? 'bg-sky-600 text-white shadow-xs'
+                            : 'bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-slate-300 hover:bg-sky-50'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Test Voice Button */}
+                <div className="mt-3 pt-2 border-t border-slate-100 dark:border-gray-800 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      voiceSynthesizer.speak(
+                        'Voice AI đã sẵn sàng lắng nghe và thực thi mọi yêu cầu của bạn!'
+                      );
+                    }}
+                    className="w-full py-1.5 px-3 rounded-xl bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/80 text-sky-600 dark:text-sky-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                    <span>Nghe thử giọng này 🔊</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <button
+              onClick={onClose}
+              className="p-1.5 sm:p-2 rounded-xl sm:rounded-2xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-gray-800 transition-colors shrink-0"
+              title="Đóng cửa sổ"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Center Reactor Hologram Sphere Visualizer */}
