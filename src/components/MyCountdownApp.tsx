@@ -32,7 +32,6 @@ const QuickAddModal = React.lazy(() => import('@/components/QuickAddModal').then
 const NotificationsPanel = React.lazy(() => import('@/components/NotificationsPanel').then((m) => ({ default: m.NotificationsPanel })));
 const NotionCategoryModal = React.lazy(() => import('@/components/NotionCategoryModal').then((m) => ({ default: m.NotionCategoryModal })));
 const GeminiAssistantModal = React.lazy(() => import('@/components/GeminiAssistantModal').then((m) => ({ default: m.GeminiAssistantModal })));
-const VoiceAIModal = React.lazy(() => import('@/components/VoiceAIModal').then((m) => ({ default: m.VoiceAIModal })));
 
 export function MyCountdownApp() {
   // ================= Supabase Data (TanStack Query) =================
@@ -83,14 +82,7 @@ export function MyCountdownApp() {
   const [selectedCategory, setSelectedCategory] = useState<MasterCategoryItem | null>(null);
   const [isNotionCategoryOpen, setIsNotionCategoryOpen] = useState<boolean>(false);
   const [isAIOpen, setIsAIOpen] = useState<boolean>(false);
-  const [isVoiceOpen, setIsVoiceOpen] = useState<boolean>(false);
   const [voiceInitialCommand, setVoiceInitialCommand] = useState<string>('');
-
-  const openVoice = useCallback(() => {
-    soundManager.playClick();
-    setIsVoiceOpen(true);
-  }, []);
-  const closeVoice = useCallback(() => setIsVoiceOpen(false), []);
 
   // ================= LocalStorage Sync =================
   useEffect(() => {
@@ -613,18 +605,8 @@ export function MyCountdownApp() {
         onQuickAdd={handleQuickAdd}
       />
 
-      {/* Floating Action Area (Voice AI & AI Assistant & Quick Reload) */}
-      <div className="fixed bottom-20 right-3 sm:bottom-8 sm:right-6 z-50 flex flex-col items-end gap-2.5 select-none">
-        {/* Floating Voice AI Dialog Button (Sci-Fi Voice-to-Voice) */}
-        <button
-          onClick={openVoice}
-          className="flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2.5 rounded-full bg-gradient-to-tr from-sky-600 via-indigo-600 to-cyan-500 text-white shadow-lg sm:shadow-xl shadow-sky-500/40 hover:scale-105 active:scale-95 transition-all duration-200 group border border-sky-300/40 animate-pulse"
-          title="Mở Trò chuyện Giọng nói Voice AI (Trực tiếp)"
-        >
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-          <span className="text-xs sm:text-sm font-black tracking-wide font-mono">🎙️ VOICE AI</span>
-        </button>
-
+      {/* Floating Action Area (AI Assistant & Quick Reload) */}
+      <div className="fixed bottom-20 right-3 sm:bottom-8 sm:right-6 z-50 flex flex-col items-end gap-2 select-none">
         {/* Floating AI Assistant Button (Text & Assistant) */}
         <button
           onClick={() => openAI()}
@@ -777,33 +759,6 @@ export function MyCountdownApp() {
             goal={goal}
             currentSelectedDate={selectedDateStr}
             onSyncTasksToDaily={handleSyncTasksToDaily}
-          />
-        </React.Suspense>
-      )}
-
-      {/* Standalone Voice AI Assistant Modal (Direct Voice Dialogue) */}
-      {isVoiceOpen && (
-        <React.Suspense fallback={null}>
-          <VoiceAIModal
-            isOpen={isVoiceOpen}
-            onClose={closeVoice}
-            goal={goal}
-            weightProfile={weightProfile}
-            weightLogs={weightLogs}
-            masterCategories={masterCategories}
-            selectedDateStr={selectedDateStr}
-            onAddWeightLog={handleAddWeightLog}
-            onDeleteAllWeightLogs={db.deleteAllWeightLogs}
-            onDeleteWeightLog={handleDeleteWeightLog}
-            onAddDailyTasks={handleAIAddDailyTasks}
-            onDeleteDailyTasks={db.deleteDailyTasks}
-            onAddNotionTasks={handleAIAddNotionTasks}
-            onDeleteNotionTask={handleAIDeleteNotionTask}
-            onAddNotionLink={handleAIAddNotionLink}
-            onCreateNotionCategory={handleAICreateNotionCategory}
-            onUpdateGoal={handleAIUpdateGoal}
-            onUpdateWeightProfile={handleAIUpdateWeightProfile}
-            onOpenCategoryById={handleOpenCategoryById}
           />
         </React.Suspense>
       )}
