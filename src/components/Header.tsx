@@ -6,19 +6,15 @@ import {
   Settings,
   Sun,
   Moon,
-  Smartphone,
-  Monitor,
   Home,
   BarChart2,
   Target,
   Bell,
 } from 'lucide-react';
 import Image from 'next/image';
-import { DeviceMode, NavTab } from '@/types';
+import { NavTab } from '@/types';
 
 interface HeaderProps {
-  deviceMode?: DeviceMode;
-  onToggleDeviceMode?: () => void;
   darkMode: boolean;
   onToggleDarkMode: () => void;
   onOpenSettings: () => void;
@@ -32,8 +28,6 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = React.memo(({
-  deviceMode = 'responsive',
-  onToggleDeviceMode,
   darkMode,
   onToggleDarkMode,
   onOpenSettings,
@@ -104,27 +98,6 @@ export const Header: React.FC<HeaderProps> = React.memo(({
 
         {/* Right Tools & Avatar */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Device Preview Mode Switcher (PC vs SP) */}
-          {onToggleDeviceMode && (
-            <button
-              id="device-mode-btn"
-              onClick={onToggleDeviceMode}
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 transition-colors border border-gray-200/60 dark:border-gray-700/60"
-              title="Chuyển đổi giao diện PC / Điện thoại (SP)"
-            >
-              {deviceMode === 'mobile_preview' ? (
-                <>
-                  <Monitor className="w-3.5 h-3.5 text-indigo-500" />
-                  <span>Xem PC</span>
-                </>
-              ) : (
-                <>
-                  <Smartphone className="w-3.5 h-3.5 text-indigo-500" />
-                  <span>Xem Mobile</span>
-                </>
-              )}
-            </button>
-          )}
 
           {/* Notifications Button */}
           {onOpenNotifications && (

@@ -514,8 +514,6 @@ export function MyCountdownApp() {
   const appContent = (
     <div className="w-full max-w-5xl mx-auto px-2 sm:px-6 py-3 pb-24 sm:pb-12 flex flex-col min-h-screen select-text">
       <Header
-        deviceMode={deviceMode}
-        onToggleDeviceMode={handleToggleDeviceMode}
         darkMode={darkMode}
         onToggleDarkMode={handleToggleDarkMode}
         onOpenSettings={openSettings}
@@ -525,7 +523,7 @@ export function MyCountdownApp() {
         currentTab={activeTab}
         onChangeTab={handleTabChange}
         quote={goal.quote}
-        isMobileLayout={deviceMode === 'mobile_preview'}
+        isMobileLayout={false}
       />
 
       <main className="flex-1 w-full mt-2 space-y-4 px-1 sm:px-2">
