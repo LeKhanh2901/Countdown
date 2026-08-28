@@ -46,13 +46,13 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = React.memo(({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-xs overflow-y-auto overscroll-contain animate-in fade-in duration-200"
       onKeyDown={handleKeyDown}
       onClick={onClose}
     >
       <div
         id="quick-add-modal"
-        className="w-full max-w-md bg-white dark:bg-gray-800 rounded-3xl p-6 shadow-2xl border border-slate-100 dark:border-gray-700 overflow-hidden relative select-none"
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-white dark:bg-gray-800 rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-100 dark:border-gray-700 relative select-none custom-scrollbar my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}

@@ -661,9 +661,9 @@ export const VoiceAIModal: React.FC<VoiceAIModalProps> = React.memo(({
   const currentSpeechText = `${transcript} ${interimTranscript}`.trim();
 
   return (
-    <div className="fixed inset-0 z-[300] flex items-center justify-center px-2.5 py-3 sm:p-6 bg-slate-950/85 backdrop-blur-md animate-fadeIn">
+    <div className="fixed inset-0 z-[300] flex items-center justify-center px-2.5 py-3 sm:p-6 bg-slate-950/85 backdrop-blur-md animate-fadeIn overscroll-contain">
       {/* Sci-Fi Voice Command HUD Panel */}
-      <div className="relative w-full max-w-full sm:max-w-2xl lg:max-w-3xl bg-white dark:bg-gray-900 rounded-2xl sm:rounded-3xl shadow-2xl border border-sky-200 dark:border-sky-900/50 flex flex-col overflow-hidden max-h-[94vh] animate-scaleUp">
+      <div className="relative w-full max-w-full sm:max-w-2xl lg:max-w-3xl bg-white dark:bg-gray-900 rounded-2xl sm:rounded-3xl shadow-2xl border border-sky-200 dark:border-sky-900/50 flex flex-col overflow-hidden max-h-[92dvh] animate-scaleUp">
         {/* Header HUD Bar */}
         <div className="px-3.5 sm:px-6 py-3 sm:py-3.5 border-b border-slate-100 dark:border-gray-800 flex items-center justify-between bg-gradient-to-r from-sky-500/10 via-indigo-500/5 to-transparent shrink-0">
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">

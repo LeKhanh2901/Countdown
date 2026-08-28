@@ -542,7 +542,7 @@ export const GeminiAssistantModal: React.FC<GeminiAssistantModalProps> = React.m
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center px-2.5 pb-2.5 pt-4 sm:p-4">
+    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center px-2 pb-2 pt-3 sm:p-4 overscroll-contain">
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
 
@@ -550,8 +550,8 @@ export const GeminiAssistantModal: React.FC<GeminiAssistantModalProps> = React.m
       <div
         className={`relative z-10 w-full rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-700/80 transition-all duration-300 overflow-hidden ${
           isExpanded
-            ? 'sm:w-full sm:max-w-4xl sm:h-[90vh] h-[94vh]'
-            : 'sm:w-full sm:max-w-xl sm:h-[75vh] h-[85vh]'
+            ? 'sm:w-full sm:max-w-4xl sm:h-[90dvh] h-[92dvh]'
+            : 'sm:w-full sm:max-w-xl sm:h-[75dvh] h-[85dvh]'
         }`}
       >
         {/* Header */}

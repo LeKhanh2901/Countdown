@@ -206,3 +206,25 @@ body {
   animation: voice-orbit-tilt 20s linear infinite reverse;
 }
 
+/* ================= Mobile Keyboard & Anti-Jitter Rules ================= */
+html, body {
+  overscroll-behavior-y: none;
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
+@media screen and (max-width: 768px) {
+  /* Prevent iOS/Android auto-zoom on input focus by enforcing 16px minimum font */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/* Prevent layout thrashing on modal scroll containers */
+.custom-scrollbar {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+

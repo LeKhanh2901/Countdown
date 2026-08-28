@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
@@ -8,6 +8,19 @@ const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta",
   subsets: ["latin", "vietnamese"],
 });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  interactiveWidget: "resizes-content",
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F7F8FD" },
+    { media: "(prefers-color-scheme: dark)", color: "#030712" },
+  ],
+};
 
 export const metadata: Metadata = {
   title: "MyCountdown · Mỗi ngày tốt hơn 1%",
@@ -44,7 +57,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi" className={plusJakarta.variable}>
-      <body className="min-h-screen bg-[#F7F8FD] dark:bg-gray-950 antialiased">
+      <body className="min-h-[100dvh] bg-[#F7F8FD] dark:bg-gray-950 antialiased overscroll-none">
         <QueryProvider>{children}</QueryProvider>
         <Script
           id="register-sw"
